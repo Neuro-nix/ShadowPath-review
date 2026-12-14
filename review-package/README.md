@@ -1,26 +1,17 @@
-# Shadow Path
+# Shadow Path — рабочий пакет
 
-Портретная iOS walking RPG: реальные шаги из HealthKit превращаются в движение
-героя по мрачному фэнтезийному миру.
+В пакете есть браузерная демоверсия от 12 декабря 2026 года, актуальные решения дизайна от 14 декабря и исходный снимок R1.
 
-## Стек
+Начните с [состояния проекта](docs/PROJECT_HANDOFF.md). Последние решения находятся в [GAME_DESIGN.md](docs/GAME_DESIGN.md), переносимый промпт в [AI_START.md](../AI_START.md), дальнейшие этапы в [ROADMAP.md](ROADMAP.md).
 
-- React 19 + TypeScript + Vite;
-- Capacitor 8;
-- iOS 15+;
-- локальное сохранение через Capacitor Preferences.
-
-## Разработка
-
-```bash
-npm install
+```sh
+npm ci
 npm test
 npm run lint
 npm run build
-npx cap sync ios
+npm run dev
 ```
 
-iOS-проект: `ios/App/App.xcodeproj`. Игра остаётся строго портретной.
+Требуется Node.js 24. Новый вход — index.html и src/tide/main.tsx. После сборки доступны dist/index.html и автономный dist/Shadow-Path.html. Подробнее в [памятке демо](docs/TIDE_DEMO.md).
 
-Текущий контекст и ближайшая работа находятся в `docs/PROJECT_HANDOFF.md`.
-Постоянные правила — в `docs/GAME_DESIGN.md`; цели версий — в `ROADMAP.md`.
+Демо пока использует маяк и прежние правила риска. Согласованные после тестирования изменения ещё не внесены в геймплей. Исходный R1 сохранён как материал для работы. Полного нативного Xcode-проекта в этом пакете нет.
