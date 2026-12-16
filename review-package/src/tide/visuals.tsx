@@ -6,6 +6,8 @@ import faces from './art/faces.webp'
 import guardian from './art/guardian.webp'
 
 const icons = {
+  drop: 'M12 2C9 7 5 11 5 15a7 7 0 0 0 14 0c0-4-4-8-7-13zM8 15q0 3 3 3',
+  cap: 'M2 13q0-9 10-10 10 1 10 10Q12 16 2 13M10 15l-2 6h8l-2-6M9 8h1M15 10h1',
   steps:
     'M4 11c-3-7 4-11 6-6l.8 6-6 2M5 16l5-1 .4 2c0 3-4 3-5 1zM15 16l-1-6c0-5 6-6 7 1l-.3 6zM15 19l5 1c-.5 4-6 3-5-1',
   home: 'M3 10L12 2l9 8M5 9v12h14V9M10 21v-8h4v8M16 4V2h3v5',

@@ -21,13 +21,13 @@ import {
   missionLeft,
   contract,
   dateKey,
-  initial,
   type Action,
   type Game,
 } from './game'
 import { areas, jobs, type Area, type Job } from './lands'
 import { Backdrop, Icon, Ink, Loot, Meter, Picture, fmt, type Glyph } from './visuals'
-import { load, native, save } from './persistence'
+import { PrologueView } from './PrologueView'
+import { load, native, newGame, save } from './persistence'
 import './tide.css'
 
 type Tab = 'home' | 'map' | 'hero' | 'route'
@@ -93,7 +93,7 @@ function playBell() {
 }
 function App({ boot }: { boot: Awaited<ReturnType<typeof load>> }) {
   const [g, send] = useReducer(
-    (s: Game, a: Action | { type: 'reset' }) => (a.type === 'reset' ? initial(Date.now()) : reduce(s, a)),
+    (s: Game, a: Action | { type: 'reset' }) => (a.type === 'reset' ? newGame(Date.now()) : reduce(s, a)),
     boot.game,
   )
   const [tab, setTab] = useState<Tab>(g.route ? 'route' : 'home')
@@ -146,6 +146,7 @@ function App({ boot }: { boot: Awaited<ReturnType<typeof load>> }) {
   useEffect(() => {
     frame.current?.scrollTo(0, 0)
   }, [g.intro, g.summary, r?.stage, g.fight?.kind])
+  if (g.prologue) return <PrologueView game={g} story={g.prologue} send={send} warning={warning} />
   const need = remaining(g)
   const today = dailyLimit(g)
   const dayFree = today - g.steps.credited

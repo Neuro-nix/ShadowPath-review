@@ -1,4 +1,12 @@
 import {
+  advanceTrail,
+  newPrologue,
+  playScene,
+  trailLength,
+  type Prologue,
+  type StoryAction,
+} from './prologue.ts'
+import {
   advanceHeroEvolution,
   createInitialHeroEvolution,
   grantEvolutionShardSource,
@@ -28,7 +36,8 @@ export type Clock = { now: number; offset: number }
 export type Game = {
   version: 1
   clock: Clock
-  intro: 'ruins' | 'bell' | 'ferry' | 'home'
+  intro: 'ruins' | 'bell' | 'ferry' | 'home' | 'cave'
+  prologue?: Prologue
   steps: { day: string; raw: number; credited: number; bank: number; total: number; spent: number }
   inventory: Pouch
   evolution: HeroEvolutionState
@@ -45,6 +54,7 @@ export type Game = {
   lastTrip?: Summary
 }
 export type Action =
+  | StoryAction
   | { type: 'clock'; now: number }
   | { type: 'skip'; hours: number }
   | { type: 'walk'; amount: number }
@@ -79,6 +89,9 @@ export function initial(now: number): Game {
     playDays: [],
   }
 }
+export function startCave(now: number): Game {
+  return { ...initial(now), intro: 'cave', prologue: newPrologue() }
+}
 export const level = (g: Game) => 1 + Math.floor(g.steps.spent / 4000)
 export const power = (g: Game) =>
   90 + (level(g) - 1) * 12 + 15 * g.forge + { nothing: 0, shadowborn: 25, ghoul: 55 }[g.evolution.stage]
@@ -104,7 +117,15 @@ export function site(route: Route): Site | undefined {
   if (route.stage === 'last') return a.last
 }
 export const remaining = (g: Game) =>
-  g.intro === 'ruins' ? 1200 - g.steps.spent : g.route ? (site(g.route)?.distance ?? 0) - g.route.advanced : 0
+  g.prologue
+    ? g.prologue.scene === 'path'
+      ? trailLength - g.prologue.walked
+      : 0
+    : g.intro === 'ruins'
+      ? 1200 - g.steps.spent
+      : g.route
+        ? (site(g.route)?.distance ?? 0) - g.route.advanced
+        : 0
 export const contract = (g: Game): Area => (Number(g.steps.day.slice(-2)) % 2 ? 'edge' : 'harbor')
 export const savedTime = (m: Mission) => (Math.min(8, Math.floor(m.steps / 1000)) * hour) / 2
 export const missionLeft = (g: Game) =>
@@ -147,6 +168,7 @@ function arrive(g: Game, r: Route, node: Site) {
   }
 }
 function travel(g: Game) {
+  if (g.prologue) return advanceTrail(g.prologue, g.steps)
   if (g.intro === 'ruins') {
     const spent = Math.min(remaining(g), g.steps.bank)
     g.steps.spent += spent
@@ -234,6 +256,7 @@ function claim(g: Game) {
 export function reduce(state: Game, action: Action): Game {
   const g: Game = {
     ...state,
+    prologue: state.prologue && { ...state.prologue },
     clock: { ...state.clock },
     steps: { ...state.steps },
     inventory: { ...state.inventory },
@@ -242,7 +265,16 @@ export function reduce(state: Game, action: Action): Game {
     route: state.route && { ...state.route, log: [...state.route.log] },
   }
   const r = g.route
+  if (g.prologue && !['story', 'clock', 'skip', 'walk', 'read'].includes(action.type)) return state
   switch (action.type) {
+    case 'story': {
+      if (!g.prologue) return state
+      const next = playScene(g.prologue, action)
+      if (next === g.prologue) return state
+      g.prologue = next
+      travel(g)
+      break
+    }
     case 'clock':
       tick(g, action.now + g.clock.offset)
       break

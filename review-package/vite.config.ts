@@ -8,9 +8,8 @@ export default defineConfig({
   build: {
     target: 'es2020',
     modulePreload: false,
-    // Keep the demo portable, including the Capacitor web fallback and the art atlases.
+    // Single script for offline.mjs. The web build fetches only the artwork it displays.
     rolldownOptions: { output: { codeSplitting: false } },
-    assetsInlineLimit: 4_000_000,
-    chunkSizeWarningLimit: 5500,
+    assetsInlineLimit: 4096,
   },
 })

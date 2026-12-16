@@ -1,18 +1,24 @@
 import { Capacitor } from '@capacitor/core'
 import { Preferences } from '@capacitor/preferences'
-import { initial, reduce, type Game } from './game'
+import { validPrologue } from './prologue'
+import { startCave, initial, reduce, type Game } from './game'
 import { normalizeHeroEvolution } from '../game/evolution'
 
 export const native = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'ios'
-const key = 'shadow-path-tide-1' + (native ? '-native' : '-demo')
+const cave = !native && new URLSearchParams(location.search).get('demo') !== 'tide'
+export const newGame = cave ? startCave : initial
+const key = cave ? 'shadow-path-cave-1-demo' : 'shadow-path-tide-1' + (native ? '-native' : '-demo')
 export async function load(): Promise<{ game: Game; warning?: string }> {
   const now = Date.now()
   try {
     const data = native ? (await Preferences.get({ key })).value : localStorage.getItem(key)
-    if (!data) return { game: initial(now) }
+    if (!data) return { game: newGame(now) }
     const parsed = JSON.parse(data) as Game
     if (
       parsed.version !== 1 ||
+      (cave
+        ? parsed.intro !== 'cave' || !parsed.prologue || !validPrologue(parsed.prologue)
+        : !!parsed.prologue) ||
       !parsed.steps ||
       !Array.isArray(parsed.playDays) ||
       !parsed.visits ||
@@ -26,7 +32,7 @@ export async function load(): Promise<{ game: Game; warning?: string }> {
     parsed.evolution = normalizeHeroEvolution(parsed.evolution)
     return { game: reduce(parsed, { type: 'clock', now }) }
   } catch {
-    return { game: initial(now), warning: 'Сохранение недоступно. Игра продолжится без записи.' }
+    return { game: newGame(now), warning: 'Сохранение недоступно. Игра продолжится без записи.' }
   }
 }
 
