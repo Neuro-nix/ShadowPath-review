@@ -1,3 +1,4 @@
+import { validForest } from './forest'
 import { Capacitor } from '@capacitor/core'
 import { Preferences } from '@capacitor/preferences'
 import { validPrologue } from './prologue'
@@ -16,6 +17,7 @@ export async function load(): Promise<{ game: Game; warning?: string }> {
     const parsed = JSON.parse(data) as Game
     if (
       parsed.version !== 1 ||
+      (parsed.forest !== undefined && (!cave || !validForest(parsed.forest))) ||
       (cave
         ? parsed.intro !== 'cave' || !parsed.prologue || !validPrologue(parsed.prologue)
         : !!parsed.prologue) ||

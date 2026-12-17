@@ -1,0 +1,183 @@
+.woods .painting {
+  filter: brightness(0.69);
+}
+.woodChart {
+  position: absolute;
+  inset: calc(76px + env(safe-area-inset-top)) 7% 8%;
+  z-index: 1;
+}
+.woodChart > svg {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 1px 3px #071824);
+}
+.woodChart span,
+.walker {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+.woodChart span {
+  white-space: nowrap;
+  font: 600 clamp(11px, 3.4cqw, 15px) system-ui;
+  padding: 4px 8px;
+  border-radius: 18px;
+  background: #081b28df;
+  border: 1px solid #afcab050;
+}
+.woodChart .goal {
+  color: #ffda9e;
+  border-color: #ffda9e;
+  box-shadow: 0 0 12px #f9bf5559;
+}
+.walker {
+  width: 12%;
+  filter: drop-shadow(0 0 5px #9affe3);
+  transform: translate(-50%, -112%);
+  transition:
+    top 0.5s,
+    left 0.5s;
+}
+.forestText .commands {
+  display: grid;
+  gap: 9px;
+}
+.forestText .commands small {
+  text-align: center;
+  color: #f8cf96;
+}
+.stores {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font: 14px system-ui;
+  color: #bdd7d2;
+  margin: 10px 0;
+}
+.woods.travelers .painting,
+.woods.death .painting {
+  filter: brightness(0.42) saturate(0.67);
+}
+.campfire {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  height: 88%;
+  filter: drop-shadow(0 6px 8px #03081290);
+}
+.watcher {
+  position: absolute;
+  bottom: 9%;
+  left: 9%;
+  width: 17%;
+  filter: drop-shadow(0 0 5px #c9f5ff88);
+}
+.watcher.approach {
+  left: 24%;
+}
+.watcher.shadow {
+  opacity: 0.48;
+}
+.den {
+  position: absolute;
+  width: 32%;
+  bottom: 18%;
+  left: 34%;
+}
+.den .shade {
+  position: relative;
+}
+.den i {
+  position: absolute;
+  inset: 83% -20% -8%;
+  border-radius: 50%;
+  background: #0a0719;
+  box-shadow:
+    0 0 22px #b19bf9,
+    inset 0 0 9px #ac8ae2;
+}
+.woods.death:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: #040910;
+  opacity: 0.91;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .den i,
+  .flames {
+    animation: forestGlow 1.8s ease-in-out infinite alternate;
+  }
+  .rebirth .shade {
+    animation: gather 1.6s both;
+  }
+  .woods.death:before {
+    animation: nightfall 1.65s both;
+  }
+  .intervene {
+    animation: guard 0.55s both;
+  }
+}
+@keyframes forestGlow {
+  to {
+    opacity: 0.55;
+    filter: brightness(1.4);
+  }
+}
+@keyframes nightfall {
+  0%,
+  45% {
+    opacity: 0;
+  }
+  58% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.91;
+  }
+}
+@keyframes gather {
+  from {
+    opacity: 0;
+    transform: translateY(45%) scale(0.2);
+    filter: blur(14px);
+  }
+}
+@keyframes guard {
+  to {
+    transform: translate(149px, 157px);
+  }
+}
+
+.caveNiche {
+  position: absolute;
+  z-index: 2;
+  left: 7%;
+  top: 30%;
+  width: 55%;
+  filter: drop-shadow(0 7px 12px #02060e9c);
+}
+.nichePanel {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid #d6b3804a;
+  border-radius: 14px;
+  background: #11222f;
+}
+.nichePanel h2 {
+  font-size: 22px;
+}
+.nichePanel p {
+  margin: 0;
+}
+.nichePanel .primary {
+  width: 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .nicheBed {
+    animation: appear 0.55s both;
+  }
+}

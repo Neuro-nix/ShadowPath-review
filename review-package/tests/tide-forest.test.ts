@@ -1,0 +1,103 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { startCave, reduce, remaining, type Game } from '../src/tide/game.ts'
+import { validForest, type ForestAction } from '../src/tide/forest.ts'
+function world(bank = 0) {
+  const g = startCave(new Date(2026, 11, 16, 12).getTime())
+  Object.assign(g.prologue!, { scene: 'world', legs: true, walked: 600, found: ['stream'], position: 'exit' })
+  Object.assign(g.steps, { spent: 600, raw: 600 + bank, total: 600 + bank, credited: 600 + bank, bank })
+  return g
+}
+const tap = (g: Game, cmd: ForestAction['do'], roll = 0.5) =>
+  reduce(g, { type: 'forest', do: cmd, rev: g.forest?.rev ?? 0, roll })
+const play = (g: Game, ...cmds: ForestAction['do'][]) => cmds.reduce((g, c) => tap(g, c), g)
+function load(g: Game) {
+  const copy: Game = JSON.parse(JSON.stringify(g))
+  assert.ok(validForest(copy.forest!))
+  return reduce(copy, { type: 'clock', now: g.clock.now + 500 })
+}
+for (const choice of ['approach', 'shadow'] as const)
+  test('First meeting survives reload: ' + choice, () => {
+    const start = world(4800)
+    const fork = tap(start, 'start')
+    assert.equal(fork.forest?.stage, 'fork')
+    assert.equal(fork.steps.bank, 4400)
+    const brook = tap(load(fork), 'stump')
+    assert.equal(brook.steps.bank, 3300)
+    assert.equal(fork.forest?.loot.wood, 1)
+    const camp = tap(brook, 'follow')
+    assert.equal(camp.steps.bank, 2500)
+    const meet = load(tap(camp, 'track'))
+    assert.equal(meet.forest?.stage, 'travelers')
+    assert.equal(meet.steps.bank, 800)
+    assert.equal(meet.steps.spent, 4600)
+    const dead = load(tap(meet, choice))
+    assert.equal(dead.forest?.open, false)
+    assert.equal(tap(dead, 'retreat'), dead)
+    const back = load(tap(dead, 'listen'))
+    assert.equal(back.inventory.wood, 0)
+    const home = load(tap(back, 'rise'))
+    assert.deepEqual(home.inventory, { wood: 4, ore: 1, gold: 5 })
+    assert.equal(home.forest?.open, true)
+    assert.equal(home.forest?.choice, choice)
+    assert.deepEqual(home.prologue, start.prologue)
+    assert.deepEqual(home.steps, meet.steps)
+    assert.equal(reduce(home, { type: 'forest', rev: back.forest!.rev, do: 'rise' }), home)
+    const again = reduce(play(home, 'map', 'start', 'thicket'), { type: 'skip', hours: 24 })
+    const end = play(reduce(again, { type: 'walk', amount: 3200 }), 'follow', 'track')
+    assert.equal(end.forest?.stage, 'report')
+    assert.equal(end.forest?.choice, choice)
+    assert.deepEqual(end.inventory, { wood: 5, ore: 5, gold: 10 })
+    assert.equal(end.steps.bank, 0)
+  })
+test('Zero, partial route, duplicate sample, retreat and clean restart', () => {
+  const g = tap(world(), 'start')
+  assert.equal(remaining(g), 400)
+  const sample = { type: 'read' as const, date: g.steps.day, total: 800 }
+  const mid = load(reduce(g, sample))
+  assert.equal(remaining(reduce(mid, sample)), 200)
+  const next = reduce(mid, { type: 'skip', hours: 24 })
+  const fork = reduce(next, { type: 'walk', amount: 650 })
+  const walking = tap(fork, 'stump')
+  assert.equal(walking.forest?.distance, 850)
+  assert.equal(walking.steps.bank, 0)
+  const back = tap(load(walking), 'retreat')
+  assert.equal(back.inventory.wood, 1)
+  assert.equal(back.forest?.open, false)
+  const again = play(back, 'map', 'start')
+  assert.equal(again.forest?.distance, 0)
+  assert.equal(again.forest?.known, 850)
+  assert.equal(again.steps.spent, 1450)
+  assert.equal(again.forest?.loot.wood, 0)
+})
+test('Thicket risk affects only current trip, never home. No bypass via legacy action', () => {
+  const g = world(4000)
+  g.inventory.wood = 11
+  const fork = tap(g, 'start')
+  const brook = tap(fork, 'thicket', 0.9)
+  assert.equal(brook.forest?.loot.wood, 0)
+  assert.equal(tap(brook, 'retreat').inventory.wood, 11)
+  assert.equal(reduce(brook, { type: 'story', from: 'world', choice: 'explore' }), brook)
+  assert.equal(tap(brook, 'home'), brook)
+  assert.equal(tap(startCave(0), 'start').forest, undefined)
+})
+
+test('Personal nook is optional and charges wood once, without affecting steps or power', () => {
+  const meet = play(world(4000), 'start', 'stump', 'follow', 'track')
+  assert.equal(tap(meet, 'makeBed'), meet)
+  const returnScene = play(meet, 'approach', 'listen')
+  assert.equal(tap(returnScene, 'makeBed'), returnScene)
+  const home = load(tap(returnScene, 'rise')) // 0.4 saves have no bedMade field.
+  const emptyHome = { ...home, inventory: { ...home.inventory, wood: 1 } }
+  assert.equal(tap(emptyHome, 'makeBed'), emptyHome)
+  const built = load(tap(home, 'makeBed'))
+  assert.equal(built.forest?.bedMade, true)
+  assert.equal(built.inventory.wood, home.inventory.wood - 2)
+  assert.equal(built.inventory.ore, home.inventory.ore)
+  assert.deepEqual(built.steps, home.steps)
+  assert.deepEqual(built.evolution, home.evolution)
+  assert.equal(built.forge, home.forge)
+  assert.equal(tap(built, 'makeBed'), built)
+  assert.equal(reduce(built, { type: 'forest', rev: home.forest!.rev, do: 'makeBed' }), built)
+  assert.equal(play(built, 'map', 'home').forest?.bedMade, true)
+})

@@ -1,3 +1,4 @@
+import { advanceForest, actForest, untilStop, type Forest, type ForestAction } from './forest.ts'
 import {
   advanceTrail,
   newPrologue,
@@ -38,6 +39,7 @@ export type Game = {
   clock: Clock
   intro: 'ruins' | 'bell' | 'ferry' | 'home' | 'cave'
   prologue?: Prologue
+  forest?: Forest
   steps: { day: string; raw: number; credited: number; bank: number; total: number; spent: number }
   inventory: Pouch
   evolution: HeroEvolutionState
@@ -54,6 +56,7 @@ export type Game = {
   lastTrip?: Summary
 }
 export type Action =
+  | ForestAction
   | StoryAction
   | { type: 'clock'; now: number }
   | { type: 'skip'; hours: number }
@@ -117,15 +120,17 @@ export function site(route: Route): Site | undefined {
   if (route.stage === 'last') return a.last
 }
 export const remaining = (g: Game) =>
-  g.prologue
-    ? g.prologue.scene === 'path'
-      ? trailLength - g.prologue.walked
-      : 0
-    : g.intro === 'ruins'
-      ? 1200 - g.steps.spent
-      : g.route
-        ? (site(g.route)?.distance ?? 0) - g.route.advanced
+  g.forest?.stage === 'walking'
+    ? untilStop(g.forest)
+    : g.prologue
+      ? g.prologue.scene === 'path'
+        ? trailLength - g.prologue.walked
         : 0
+      : g.intro === 'ruins'
+        ? 1200 - g.steps.spent
+        : g.route
+          ? (site(g.route)?.distance ?? 0) - g.route.advanced
+          : 0
 export const contract = (g: Game): Area => (Number(g.steps.day.slice(-2)) % 2 ? 'edge' : 'harbor')
 export const savedTime = (m: Mission) => (Math.min(8, Math.floor(m.steps / 1000)) * hour) / 2
 export const missionLeft = (g: Game) =>
@@ -168,6 +173,7 @@ function arrive(g: Game, r: Route, node: Site) {
   }
 }
 function travel(g: Game) {
+  if (g.forest?.stage === 'walking') return advanceForest(g, g.forest)
   if (g.prologue) return advanceTrail(g.prologue, g.steps)
   if (g.intro === 'ruins') {
     const spent = Math.min(remaining(g), g.steps.bank)
@@ -256,6 +262,7 @@ function claim(g: Game) {
 export function reduce(state: Game, action: Action): Game {
   const g: Game = {
     ...state,
+    forest: state.forest && { ...state.forest, loot: { ...state.forest.loot } },
     prologue: state.prologue && { ...state.prologue },
     clock: { ...state.clock },
     steps: { ...state.steps },
@@ -265,6 +272,8 @@ export function reduce(state: Game, action: Action): Game {
     route: state.route && { ...state.route, log: [...state.route.log] },
   }
   const r = g.route
+  if (action.type === 'forest') return actForest(g, action) ? g : state
+  if (g.forest && g.forest.stage !== 'map' && action.type === 'story') return state
   if (g.prologue && !['story', 'clock', 'skip', 'walk', 'read'].includes(action.type)) return state
   switch (action.type) {
     case 'story': {

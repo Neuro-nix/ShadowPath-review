@@ -1,3 +1,5 @@
+import { ForestView, echoDrops } from './ForestView'
+import type { ForestAction } from './forest'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { bankLimit, dailyLimit, dateKey, level, power, type Action, type Game } from './game'
 import { branches, trail, trailLength, type Prologue, type Scene, type StoryAction } from './prologue'
@@ -214,10 +216,24 @@ export function PrologueView({
   const close = () => setSheet(undefined)
   const steps = () => setSheet('steps')
   const hero = () => setSheet('hero')
+  const active = g.forest && g.forest.stage !== 'map' ? g.forest : undefined
+  function act(action: ForestAction['do']) {
+    const now = performance.now()
+    if (now - last.current < 270) return
+    last.current = now
+    if (action === 'listen') echoDrops()
+    close()
+    send({
+      type: 'forest',
+      rev: g.forest?.rev ?? 0,
+      do: action,
+      roll: action === 'thicket' ? Math.random() : undefined,
+    })
+  }
   const forest = () => setSheet('forest')
   useEffect(() => {
     frame.current?.scrollTo(0, 0)
-  }, [s])
+  }, [s, active?.stage])
   useEffect(() => {
     if (!changing) return
     const timeout = setTimeout(() => setChanging(false), 3100)
@@ -231,6 +247,7 @@ export function PrologueView({
     const now = performance.now()
     if (changing || now - last.current < 270) return
     last.current = now
+    if (s === 'wake' && choice === 'next') echoDrops()
     send({ type: 'story', from: s, choice })
     if (choice === 'evolve' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       setChanging(true)
@@ -375,12 +392,21 @@ export function PrologueView({
       controls = button('Открыть карту мира', 'next', 'map')
       break
     case 'world':
+      if (g.forest?.open) {
+        title = 'Пещера и лес'
+        detail = 'Тропа за рекой ведёт к знакомой поляне. В пещере осталось моё убежище.'
+      }
       controls = (
         <>
           <button className="primary" onClick={forest}>
             <Icon name="leaf" />
             Осмотреть лесную окраину
           </button>
+          {g.forest?.open && (
+            <button className="textButton" onClick={() => act('home')}>
+              В убежище
+            </button>
+          )}
           <button className="textButton" onClick={() => choose('explore')}>
             Войти в пещеру
           </button>
@@ -404,16 +430,23 @@ export function PrologueView({
               <Icon name="plus" size={16} />
             </button>
           </header>
-          <CaveArt p={p} choose={choose} forest={s === 'path' ? steps : forest} changing={changing} />
-          <div className={'narrative' + (changing ? ' transforming' : '')} key={s} aria-live="polite">
-            <div className="eyebrow">{over}</div>
-            <h1>{title}</h1>
-            <p>{detail}</p>
-            <div className="commands" inert={changing}>
-              {controls}
-            </div>
-            {s === 'wake' && <small>В пещере шаги не расходуются</small>}
-          </div>
+          {active ? (
+            <ForestView key={active.stage} g={g} f={active} act={act} steps={steps} />
+          ) : (
+            <>
+              {' '}
+              <CaveArt p={p} choose={choose} forest={s === 'path' ? steps : forest} changing={changing} />
+              <div className={'narrative' + (changing ? ' transforming' : '')} key={s} aria-live="polite">
+                <div className="eyebrow">{over}</div>
+                <h1>{title}</h1>
+                <p>{detail}</p>
+                <div className="commands" inert={changing}>
+                  {controls}
+                </div>
+                {s === 'wake' && <small>В пещере шаги не расходуются</small>}
+              </div>
+            </>
+          )}{' '}
         </main>
       </div>
       <dialog
@@ -464,21 +497,25 @@ export function PrologueView({
           {sheet === 'forest' && (
             <>
               <h2>Лесная окраина</h2>
-              <div className="eyebrow">Первая экспедиция</div>
-              <p>Тропа теряется среди деревьев. За кронами видна тонкая струйка дыма.</p>
+              <div className="eyebrow">{g.forest?.open ? 'Знакомая тропа' : 'Первая экспедиция'}</div>
               <p>
-                Здесь заканчивается пролог. В следующей главе путь через лес займёт около 4 000 шагов. В
-                запасе осталось {fmt(g.steps.bank)}.
+                {g.forest?.open
+                  ? 'Тропа к поляне свободна. Можно поискать припасы.'
+                  : 'За кронами видна тонкая струйка дыма. Кто там?'}
               </p>
-              <button className="primary" onClick={close}>
-                К карте мира
+              <p>
+                До поляны 4 000 шагов. До первой развилки — 400. В запасе {fmt(g.steps.bank)}. Путь можно
+                продолжить завтра или бесплатно вернуться с добычей.
+              </p>
+              <button className="primary" onClick={() => act('start')}>
+                Войти в лес
               </button>
             </>
           )}
           {sheet === 'reset' && (
             <>
               <h2>Начать заново?</h2>
-              <p>Удалится только прогресс пещерного пролога в этом браузере.</p>
+              <p>Удалится прогресс пещеры и леса в этом браузере.</p>
               <button
                 className="primary"
                 onClick={() => {
@@ -487,7 +524,7 @@ export function PrologueView({
                   close()
                 }}
               >
-                Сбросить пролог
+                Сбросить игру
               </button>
               <button className="textButton" onClick={close}>
                 Отмена
