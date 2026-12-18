@@ -3,60 +3,113 @@ import { beddingWood, path, thicket, total, type Forest, type ForestAction } fro
 import type { Game } from './game'
 import { Picture, fmt, Loot, Meter } from './visuals'
 import cave from './art/cavern.webp'
+import forestArt from './art/forest-map.webp'
+import { along, mapPoint, mapSize, rest, trajectory, type Pt } from './forestMap'
+import { useLayoutEffect, useRef, useState } from 'react'
 import './forest.css'
 
-function TrailMap({ f }: { f: Forest }) {
+const choices: Partial<Record<Forest['stage'], Record<string, ForestAction['do']>>> = {
+  fork: { 'Старый пень': 'stump', Заросли: 'thicket' },
+  brook: { 'Старая стоянка': 'follow' },
+  camp: { Следы: 'track', Поляна: 'track' },
+}
+function TrailMap({ f, act, steps }: { f: Forest; act: (a: ForestAction['do']) => void; steps: () => void }) {
   const d = f.distance
   const nodes = [...path]
   if (f.branch === 'thicket') nodes[2] = thicket
-  const i = nodes.findIndex((n) => n.at > d)
+  const found = nodes.findIndex((n) => n.at > d)
+  const i = found < 0 ? nodes.length - 1 : Math.max(1, found)
   const prev = nodes[i - 1],
-    dest = nodes[i]
-  const t = (d - prev.at) / (dest.at - prev.at)
-  const x = prev.x + (dest.x - prev.x) * t,
-    y = prev.y + (dest.y - prev.y) * t
+    dest = nodes[i] ?? nodes[nodes.length - 1]
+  const t = dest.at > prev.at ? (d - prev.at) / (dest.at - prev.at) : 1
+  const way = trajectory(prev.name, dest.name)
+  const hero = along(way, t)
+  const goal = mapPoint(dest.name) ?? hero
+  const box = useRef<HTMLDivElement>(null)
+  const [view, setView] = useState({ w: 0, h: 0 })
+  useLayoutEffect(() => {
+    const el = box.current
+    if (!el) return
+    const measure = () => setView({ w: el.clientWidth, h: el.clientHeight })
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  // Camera: frame the hero together with the places one can go next, as close as they allow.
+  const pick = choices[f.stage] ?? {}
+  const focus = [hero, goal, ...Object.keys(pick).flatMap((n) => mapPoint(n) ?? [])]
+  const minX = Math.min(...focus.map((p) => p.x)),
+    maxX = Math.max(...focus.map((p) => p.x))
+  const minY = Math.min(...focus.map((p) => p.y)),
+    maxY = Math.max(...focus.map((p) => p.y))
+  // Visible band: below the header, above the fade into the text panel.
+  const top = 64,
+    bottom = view.h * 0.9
+  const seen = bottom - top
+  const k = Math.min(
+    view.w / 1300,
+    Math.max(view.w / mapSize.width, Math.min(view.w / (maxX - minX + 560), seen / (maxY - minY + 520))),
+  )
+  const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
+  const tx = clamp(view.w / 2 - ((minX + maxX) / 2) * k, view.w - mapSize.width * k, 0)
+  const ty = clamp((top + bottom) / 2 - ((minY + maxY) / 2) * k, view.h - mapSize.height * k, 0)
+  const here = t >= 1 ? dest.name : t <= 0 ? prev.name : ''
   const labels = [...path, thicket]
+  const pct = (p: Pt) => ({
+    left: (p.x / mapSize.width) * 100 + '%',
+    top: (p.y / mapSize.height) * 100 + '%',
+  })
   return (
-    <div className="woodChart" aria-label="Карта лесной окраины">
-      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-        {labels.slice(1).map((n, k) => {
-          const a = k === 6 ? path[1] : path[k]
-          return (
-            <line
-              key={n.name}
-              x1={a.x}
-              x2={n.x}
-              y1={a.y}
-              y2={n.y}
-              stroke={n.at <= d && nodes.includes(n) ? '#91ead0' : '#f5d193'}
-              strokeWidth=".8"
-              strokeDasharray={n.at > d ? '2 2' : undefined}
-              opacity={n.at <= Math.max(f.known, dest.at) ? 1 : 0.12}
-            />
-          )
-        })}
-        <line
-          x1={thicket.x}
-          y1={thicket.y}
-          x2={path[3].x}
-          y2={path[3].y}
-          stroke="#eac781"
-          strokeDasharray="2 2"
-          opacity={f.known >= 1500 || dest.at >= 1500 ? 1 : 0.12}
-        />
-      </svg>
-      {labels.map((n) => {
-        const active = n.at === dest.at && (n.at !== 1000 || !f.branch || dest === n)
-        const seen = n === thicket ? f.explored & 2 : n === path[2] ? f.explored & 1 : n.at <= f.known
-        return (
-          <span key={n.name} className={active ? 'goal' : ''} style={{ left: n.x + '%', top: n.y + '%' }}>
-            {active || seen ? n.name : '·'}
-          </span>
-        )
-      })}
-      <div className="walker" style={{ left: x + '%', top: y + '%' }}>
-        <Shadow legs />
-      </div>
+    <div className="woodMap" ref={box} aria-label="Карта лесной окраины">
+      {view.w > 0 && (
+        <div
+          className="woodWorld"
+          style={{ width: mapSize.width * k, height: mapSize.height * k, transform: `translate(${tx}px, ${ty}px)` }}
+        >
+          <img src={forestArt} alt="" draggable={false} />
+          <svg viewBox={`0 0 ${mapSize.width} ${mapSize.height}`} aria-hidden="true">
+            {f.stage === 'walking' && (
+              <polyline
+                points={rest(way, t)
+                  .map((p) => `${p.x},${p.y}`)
+                  .join(' ')}
+                fill="none"
+                stroke="#ffe3a6"
+                strokeWidth="9"
+                strokeLinecap="round"
+                strokeDasharray="1 26"
+                opacity=".9"
+              />
+            )}
+          </svg>
+          {labels.map((n) => {
+            const at = mapPoint(n.name)
+            if (!at) return null
+            const action = pick[n.name]
+            const active = !!action || (f.stage === 'walking' && n === dest)
+            const seen = n === thicket ? f.explored & 2 : n === path[2] ? f.explored & 1 : n.at <= f.known
+            const tap = action ? () => act(action) : f.stage === 'walking' && n === dest ? steps : undefined
+            return (
+              <button
+                key={n.name}
+                type="button"
+                className={'place' + (active ? ' goal' : '') + (seen || active ? '' : ' hidden')}
+                style={pct(at)}
+                disabled={!tap}
+                onClick={tap}
+                aria-label={n.name}
+              >
+                <i />
+                {(active || seen) && n.name !== here && <b>{n.name}</b>}
+              </button>
+            )
+          })}
+          <div className="walker" style={pct(hero)}>
+            <Shadow legs />
+          </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -96,7 +149,7 @@ function Campfire({ f }: { f: Forest }) {
     </svg>
   )
 }
-function Art({ f }: { f: Forest }) {
+function Art({ f, act, steps }: { f: Forest; act: (a: ForestAction['do']) => void; steps: () => void }) {
   const home = ['rebirth', 'home', 'report'].includes(f.stage)
   const people = ['travelers', 'death'].includes(f.stage)
   return (
@@ -115,12 +168,7 @@ function Art({ f }: { f: Forest }) {
             >
               <path d="M3 89 20 57 36 19 96 4 153 15 175 51 174 89 133 110 37 108Z" fill="#1c212c" />
               <path d="M23 84 38 43 65 27 112 25 150 40 163 83 131 99 47 98Z" fill="#0c111b" />
-              <path
-                d="M12 82 55 72 138 74 174 87 131 104 40 103Z"
-                fill="#45454e"
-                stroke="#797072"
-                strokeWidth="2"
-              />
+              <path d="M12 82 55 72 138 74 174 87 131 104 40 103Z" fill="#45454e" stroke="#797072" strokeWidth="2" />
               <path
                 d="M21 57 36 19 96 4 153 15 174 48 142 35 91 26 51 37Z"
                 fill="#514b52"
@@ -129,12 +177,7 @@ function Art({ f }: { f: Forest }) {
               />
               {f.bedMade && (
                 <g className="nicheBed">
-                  <path
-                    d="m36 85 34-16 51 1 32 13-16 13-73 1Z"
-                    fill="#b99655"
-                    stroke="#e6bf74"
-                    strokeWidth="2"
-                  />
+                  <path d="m36 85 34-16 51 1 32 13-16 13-73 1Z" fill="#b99655" stroke="#e6bf74" strokeWidth="2" />
                   <path
                     d="m57 87 23-12m-10 17 27-16m-10 15 29-14m-7 14 20-10m-83 7 26 7m56-24 25 12"
                     fill="none"
@@ -171,7 +214,7 @@ function Art({ f }: { f: Forest }) {
               </div>
             </>
           ) : (
-            <TrailMap f={f} />
+            <TrailMap f={f} act={act} steps={steps} />
           )}
         </>
       )}
@@ -253,7 +296,7 @@ export function ForestView({
   const onTrail = ['walking', 'fork', 'brook', 'camp'].includes(f.stage)
   return (
     <>
-      <Art f={f} />
+      <Art f={f} act={act} steps={steps} />
       <div className="narrative forestText" aria-live="polite">
         <div className="eyebrow">
           {onTrail
@@ -329,8 +372,8 @@ export function ForestView({
                       </button>
                       {g.inventory.wood < beddingWood && (
                         <small>
-                          Не хватает: {beddingWood - g.inventory.wood}. На Лесной окраине у старого пня можно
-                          собрать ветки и вернуться досрочно.
+                          Не хватает: {beddingWood - g.inventory.wood}. На Лесной окраине у старого пня можно собрать
+                          ветки и вернуться досрочно.
                         </small>
                       )}
                     </>

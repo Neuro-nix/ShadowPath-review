@@ -1,41 +1,108 @@
 .woods .painting {
   filter: brightness(0.69);
 }
-.woodChart {
+.woodMap {
   position: absolute;
-  inset: calc(76px + env(safe-area-inset-top)) 7% 8%;
+  inset: 0 0 -6px;
   z-index: 1;
+  overflow: hidden;
+  background: #142417;
+  touch-action: manipulation;
 }
-.woodChart > svg {
+.woodMap::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(#040f1cb0, transparent calc(70px + env(safe-area-inset-top)));
+}
+.woodWorld {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transition:
+    transform 0.6s ease,
+    width 0.6s ease,
+    height 0.6s ease;
+}
+.landscape.woods:has(.woodMap)::after {
+  inset: 88% 0 -16%;
+}
+.woodWorld img,
+.woodWorld svg {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
-  filter: drop-shadow(0 1px 3px #071824);
+  user-select: none;
+  pointer-events: none;
 }
-.woodChart span,
+.woodWorld .place,
 .walker {
   position: absolute;
   transform: translate(-50%, -50%);
 }
-.woodChart span {
+.woodWorld .place {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 8px;
+  margin: 0;
+  border: 0;
+  background: none;
+  color: #e9f2ea;
+  font: 600 clamp(11px, 3.4cqw, 14px) system-ui;
+  cursor: default;
+}
+.woodWorld .place i {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid #f3ead2b0;
+  background: #081b2860;
+}
+.woodWorld .place b {
   white-space: nowrap;
-  font: 600 clamp(11px, 3.4cqw, 15px) system-ui;
-  padding: 4px 8px;
-  border-radius: 18px;
-  background: #081b28df;
+  padding: 3px 8px;
+  border-radius: 14px;
+  background: #081b28d0;
   border: 1px solid #afcab050;
 }
-.woodChart .goal {
+.woodWorld .place.hidden {
+  opacity: 0.45;
+}
+.woodWorld .place.goal {
+  cursor: pointer;
+}
+.woodWorld .place.goal i {
+  width: 26px;
+  height: 26px;
+  border-color: #ffda9e;
+  box-shadow: 0 0 14px #f9bf55a0;
+  animation: placePulse 1.6s ease-in-out infinite;
+}
+.woodWorld .place.goal b {
   color: #ffda9e;
   border-color: #ffda9e;
-  box-shadow: 0 0 12px #f9bf5559;
+}
+.walker svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+@keyframes placePulse {
+  50% {
+    transform: scale(1.15);
+  }
 }
 .walker {
-  width: 12%;
+  width: 48px;
+  z-index: 2;
   filter: drop-shadow(0 0 5px #9affe3);
-  transform: translate(-50%, -112%);
+  transform: translate(-50%, -88%);
   transition:
-    top 0.5s,
-    left 0.5s;
+    top 0.6s ease,
+    left 0.6s ease;
 }
 .forestText .commands {
   display: grid;
