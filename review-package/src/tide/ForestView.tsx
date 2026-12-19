@@ -4,6 +4,7 @@ import type { Game } from './game'
 import { Picture, fmt, Icon, Loot, Meter } from './visuals'
 import cave from './art/cavern.webp'
 import { TrailMap } from './TrailMap'
+import type { ForestTravel } from './forestTrail'
 import './forest.css'
 
 const plural = new Intl.PluralRules('ru')
@@ -118,11 +119,17 @@ export function ForestView({
   f,
   act,
   steps,
+  travel,
+  progress,
+  finding,
 }: {
   g: Game
   f: Forest
   act: (a: ForestAction['do']) => void
   steps: () => void
+  travel?: ForestTravel
+  progress: number
+  finding: boolean
 }) {
   const d = f.distance
   const next = d >= path[1].at && d < thicket.at && f.branch === 'thicket' ? thicket : path.find((n) => n.at > d)
@@ -192,17 +199,25 @@ export function ForestView({
     return (
       <>
         <div className={'landscape woods onTrail ' + f.stage}>
-          <TrailMap f={f} act={act} steps={steps} />
+          <TrailMap f={f} act={act} steps={steps} travel={travel} progress={progress} finding={finding} />
         </div>
-        <div className="narrative forestText trailPanel" aria-live="polite">
+        <div className="narrative forestText trailPanel" aria-live={travel ? "off" : "polite"}>
           <p>{copy}</p>
           <div className="trailStats">
             <span>Лесная окраина · {fmt(d)} / {fmt(total)}</span>
             <Loot bag={f.loot} all />
           </div>
           <Meter value={d} max={total} />
-          <h1>{heading}</h1>
-          {fork ? (
+          <h1>{travel ? "По тропе" : heading}</h1>
+          {travel ? (
+            <div className="trailCost trailInProgress" role="status">
+              {finding
+                ? f.branch === 'stump'
+                  ? 'Старый пень · +3 древесины'
+                  : travel.destination.rich ? 'Заросли · +3 руды' : 'Заросли · −1 древесина'
+                : 'Нечто идёт по тропе…'}
+            </div>
+          ) : fork ? (
             <>
               <div className="trailCost">{stepCount(path[2].at - d)} до находки · {fmt(stop.at - d)} до остановки</div>
               <div className="trailChoices">
@@ -228,9 +243,11 @@ export function ForestView({
               {f.stage === 'camp' && take('track', 'По следам · ' + distance)}
             </div>
           )}
-          <button className="textButton" onClick={() => act('retreat')}>
-            Забрать добычу и уйти · бесплатно
-          </button>
+          {!travel && (
+            <button className="textButton" onClick={() => act('retreat')}>
+              Забрать добычу и уйти · бесплатно
+            </button>
+          )}
         </div>
       </>
     )

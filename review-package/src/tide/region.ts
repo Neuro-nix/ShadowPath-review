@@ -1,6 +1,6 @@
 import type { Game } from './game.ts'
 import { advanceHeroEvolution, grantEvolutionShards } from '../game/evolution.ts'
-import { createCombat, combatTurn, validCombat, type CombatBattle, type CombatTactic, type EncounterId } from './regionCombat.ts'
+import { createCombat, combatTurn, validCombat, isRiverSkill, type CombatAction, type CombatBattle, type CombatTactic, type EncounterId, type RiverSkill } from './regionCombat.ts'
 
 export const regionRoutes = {
   backwater: { title: 'Речная заводь', points: [
@@ -29,13 +29,14 @@ export type Region = {
   evolved: boolean
   outside: boolean
   tactic?: CombatTactic
+  reserve?: RiverSkill
   trip?: { id: RegionId; point: number; remaining: number }
   battle?: CombatBattle
   note?: string
 }
 export type RegionAction = { type: 'region'; rev: number } & (
   { do: 'enter'; id: RegionId } | { do: 'advance' | 'home' | 'resolve' | 'evolve' | 'exit' } |
-  { do: 'turn'; move: 'attack' | 'cover' | 'auto' } | { do: 'tactic'; tactic: CombatTactic }
+  { do: 'turn'; move: CombatAction } | { do: 'tactic'; tactic: CombatTactic } | { do: 'reserve'; reserve: RiverSkill }
 )
 export const freshRegion = (): Region => ({
   rev: 0, trail: false, overlook: false, companion: false, boss: false, evolved: false, outside: false,
@@ -45,6 +46,7 @@ export function validRegion(r: Region) {
   if (![r.trail, r.overlook, r.companion, r.boss, r.evolved, r.outside].every(x => typeof x === 'boolean')) return false
   if ((r.outside && !r.evolved) || (r.evolved && !r.boss) || (r.trail && !r.companion)) return false
   if (r.tactic !== undefined && !['balanced', 'aggressive', 'guarded'].includes(r.tactic)) return false
+  if (r.reserve !== undefined && !isRiverSkill(r.reserve)) return false
   const t = r.trip
   if (t && (!Object.hasOwn(regionRoutes, t.id) || !Number.isSafeInteger(t.point) || t.point < 0 || t.point > 2 ||
     !Number.isSafeInteger(t.remaining) || t.remaining < 0 || t.remaining > regionRoutes[t.id].points[t.point].cost)) return false
@@ -67,7 +69,7 @@ export function travelRegion(g: Game) {
   r.rev++
   if (t.remaining) return
   const id = encounter(t.id, t.point)
-  if (id && !(t.id === 'backwater' && r.companion) && !(t.id === 'terrace' && r.overlook) && !(t.id === 'watch' && r.boss)) r.battle = createCombat(id, r.companion, r.tactic)
+  if (id && !(t.id === 'backwater' && r.companion) && !(t.id === 'terrace' && r.overlook) && !(t.id === 'watch' && r.boss)) r.battle = createCombat(id, r.companion, r.tactic, r.reserve)
   else if (t.id === 'backwater' && t.point === 2) r.trail = true
   else if (t.id === 'terrace' && t.point === 2) r.overlook = true
 }
@@ -80,6 +82,10 @@ export function actRegion(g: Game, a: RegionAction) {
     case 'tactic':
       if (t || !['balanced', 'aggressive', 'guarded'].includes(a.tactic)) return false
       r.tactic = a.tactic
+      break
+    case 'reserve':
+      if (t || !isRiverSkill(a.reserve)) return false
+      r.reserve = a.reserve
       break
     case 'enter':
       if (t || !Object.hasOwn(regionRoutes, a.id)) return false
@@ -97,10 +103,13 @@ export function actRegion(g: Game, a: RegionAction) {
       if (!t || r.battle) return false
       r.trip = undefined
       break
-    case 'turn':
+    case 'turn': {
       if (!r.battle || r.battle.result !== 'ongoing') return false
-      r.battle = combatTurn(r.battle, a.move)
+      const next = combatTurn(r.battle, a.move)
+      if (next === r.battle) return false
+      r.battle = next
       break
+    }
     case 'resolve':
       if (!t || !r.battle || r.battle.result === 'ongoing') return false
       if (r.battle.result === 'loss') {

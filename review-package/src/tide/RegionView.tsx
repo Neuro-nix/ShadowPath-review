@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Game } from './game'
 import { freshRegion, regionRoutes, watchOpen, type RegionAction, type RegionId } from './region'
+import { riverSkills, type RiverSkill } from './regionCombat'
 import { CombatView } from './regionCombatView'
 import { RegionLocalMap, RegionWorldMap } from './regionMap'
 import { fmt } from './visuals'
@@ -73,6 +74,18 @@ export function RegionView({ game, send, onForest, onHome, onSteps }: Props) {
       {r.companion && <p>Спутник: Кремень.</p>}
       {game.forest?.clasp && <p>Вещдок: застёжка с солнцем.</p>}
     </div>
+    {!r.companion && <details className="pr-prep" open>
+      <summary>Подготовка к переправе <span>2 из 3 приёмов</span></summary>
+      <p>Удар и укрытие доступны всегда. Выбери, какой приём оставить дома.</p>
+      <div className="pr-prep-skills">
+        {(Object.entries(riverSkills) as [RiverSkill, (typeof riverSkills)[RiverSkill]][]).map(([key,skill]) => {
+          const equipped = (r.reserve ?? 'mend') !== key
+          return <button type="button" key={key} aria-pressed={equipped} onClick={() => {
+            if (equipped) act({ do: 'reserve', reserve: key })
+          }}><strong>{skill.label}</strong><small>{skill.short}</small><span>{equipped ? 'Взято · убрать' : 'В запасе'}</span></button>
+        })}
+      </div>
+    </details>}
     <fieldset className="pr-tactic">
       <legend>Тактика автобоя на вылазку</legend>
       {([['balanced','Сдержанно'],['guarded','Беречь здоровье'],['aggressive','Напирать']] as const).map(([tactic, label]) =>

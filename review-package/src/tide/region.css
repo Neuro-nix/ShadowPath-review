@@ -13,3 +13,5 @@
 .pr-tactic{margin:12px 0;padding:10px;min-width:0;border:1px solid #637465;border-radius:10px;display:flex;flex-wrap:wrap;gap:6px}
 .pr-tactic button{flex:1 1 auto;font-size:.88rem;min-height:38px}
 .pr-tactic button[aria-pressed="true"]{background:#3d6551;color:#fff7df}
+
+.pr-prep{background:#192a24;border:1px solid #42594a;border-radius:12px;padding:11px;margin:12px 0}.pr-prep summary{cursor:pointer;color:#eddeb1;font-weight:700}.pr-prep summary span{margin-left:4px;color:#a1bbad;font-size:11px;font-weight:400}.pr-prep p{margin:8px 0;color:#c0ccbd;font-size:12px}.pr-prep-skills{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.pr-prep-skills button{background:#132018;border:1px solid #536859;border-radius:8px;color:#c2d3c7;text-align:left;padding:7px 6px;min-height:77px;white-space:normal}.pr-prep-skills button[aria-pressed="true"]{background:#304237;border-color:#92a67c}.pr-prep-skills button>*{display:block}.pr-prep-skills button strong{font-size:12px;line-height:1.1}.pr-prep-skills button small,.pr-prep-skills button span{font-size:10px;line-height:1.25;margin-top:4px}.pr-prep-skills button span{color:#f2d79d}

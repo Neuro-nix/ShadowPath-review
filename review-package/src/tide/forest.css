@@ -415,3 +415,22 @@
     animation: appear 0.55s both;
   }
 }
+
+/* RAF samples the actual Studio trail; CSS must not cut its corners. */
+.woodWorld.inMotion, .woodWorld.inMotion .walker { transition: none }
+.trailInProgress { color: #bfe3dc; min-height: 28px }
+@media (prefers-reduced-motion: no-preference) {
+  .woodWorld.inMotion .walker > svg {
+    transform-origin: 50% 89%;
+    animation: trailFootfall .30s ease-in-out infinite alternate;
+  }
+}
+@keyframes trailFootfall {
+  from { transform: translateY(-1px) rotate(-4deg) }
+  to { transform: translateY(-4px) rotate(4deg) }
+}
+@media (prefers-reduced-motion: reduce) {
+  .woodWorld, .woodWorld .walker { transition: none }
+  .findRing::after { animation: none }
+}
+.woodWorld.inMotion.atFind .walker > svg { animation-play-state: paused }

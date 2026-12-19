@@ -1,6 +1,7 @@
 import { RegionView } from './RegionView'
 import { ForestView, echoDrops } from './ForestView'
 import type { ForestAction } from './forest'
+import { useForestTravel } from './useForestTravel'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { bankLimit, dailyLimit, dateKey, level, power, type Action, type Game } from './game'
 import { branches, trail, trailLength, type Prologue, type Scene, type StoryAction } from './prologue'
@@ -218,7 +219,9 @@ export function PrologueView({
   const steps = () => setSheet('steps')
   const hero = () => setSheet('hero')
   const active = g.forest && g.forest.stage !== 'map' ? g.forest : undefined
+  const { travel, progress, finding, visible } = useForestTravel(active)
   function act(action: ForestAction['do']) {
+    if (travel) return
     const now = performance.now()
     if (now - last.current < 270) return
     last.current = now
@@ -234,7 +237,7 @@ export function PrologueView({
   const forest = () => setSheet('forest')
   useEffect(() => {
     frame.current?.scrollTo(0, 0)
-  }, [s, active?.stage, g.region?.trip?.id])
+  }, [s, visible?.stage, g.region?.trip?.id])
   useEffect(() => {
     if (!changing) return
     const timeout = setTimeout(() => setChanging(false), 3100)
@@ -425,14 +428,14 @@ export function PrologueView({
               <Shadow legs={p.legs} />
               Нечто
             </button>
-            <button className="badge bank" aria-label={'Запас шагов ' + g.steps.bank} onClick={steps}>
+            <button className="badge bank" aria-label={'Запас шагов ' + g.steps.bank} onClick={steps} disabled={!!travel}>
               <Icon name="steps" size={18} />
               {fmt(g.steps.bank)}
               <Icon name="plus" size={16} />
             </button>
           </header>
-          {active ? (
-            <ForestView key={active.stage} g={g} f={active} act={act} steps={steps} />
+          {visible ? (
+            <ForestView g={g} f={visible} act={act} steps={steps} travel={travel} progress={progress} finding={finding} />
           ) : g.forest?.open && s === 'world' ? (
             <RegionView game={g} send={send} onForest={forest} onHome={() => act('home')} onSteps={steps} />
           ) : (

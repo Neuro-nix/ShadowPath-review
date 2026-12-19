@@ -5,11 +5,16 @@ import { Preferences } from '@capacitor/preferences'
 import { validPrologue } from './prologue'
 import { startCave, initial, reduce, type Game } from './game'
 import { normalizeHeroEvolution } from '../game/evolution'
+import { startTrailPlaytest } from './trailPlaytest'
 
 export const native = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'ios'
-const cave = !native && new URLSearchParams(location.search).get('demo') !== 'tide'
-export const newGame = cave ? startCave : initial
-const key = cave ? 'shadow-path-cave-1-demo' : 'shadow-path-tide-1' + (native ? '-native' : '-demo')
+const params = new URLSearchParams(location.search)
+const cave = !native && params.get('demo') !== 'tide'
+const trailPlaytest = cave && params.get('playtest') === 'trail-and-river'
+export const newGame = trailPlaytest ? startTrailPlaytest : cave ? startCave : initial
+const key = trailPlaytest
+  ? 'shadow-path-trail-and-river-playtest-1'
+  : cave ? 'shadow-path-cave-1-demo' : 'shadow-path-tide-1' + (native ? '-native' : '-demo')
 export async function load(): Promise<{ game: Game; warning?: string }> {
   const now = Date.now()
   try {

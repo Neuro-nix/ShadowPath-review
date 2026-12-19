@@ -1,4 +1,4 @@
-import { forkChoices, nextStop, path, thicket, type Forest } from './forest.ts'
+import { forkChoices, freshForest, nextStop, path, thicket, type Forest } from './forest.ts'
 import { along, mapSize, rest, trajectory, type Pt } from './forestMap.ts'
 
 // Preview exactly the part that will run automatically, including intermediate finds.
@@ -51,4 +51,51 @@ export function trailCamera(view: { w: number; h: number; top: number }, focus: 
   const y = (first + bottom - (high + low) * k) / 2
   const ty = Math.max(first - high * k, clamp(y, h - height, 0))
   return { width, height, tx, ty }
+}
+
+// The reducer still commits the entire paid leg at once. These frames are presentation
+// only, so reloading mid-animation resumes at the correctly saved destination.
+export function forestTravel(previous: Forest | undefined, destination: Forest | undefined) {
+  if (!destination || !['walking', 'fork', 'brook', 'camp', 'travelers', 'report'].includes(destination.stage)) return
+  const source = previous ?? { ...freshForest(), open: destination.open, stage: 'walking' as const }
+  if (previous && destination.rev <= previous.rev) return
+  if (destination.distance <= source.distance) return
+  if (!previous && !['walking', 'fork'].includes(destination.stage)) return
+  const delta = destination.distance - source.distance
+  return {
+    source,
+    destination,
+    delta,
+    duration: Math.min(2600, 720 + delta * 1.1),
+    findAt: source.distance < path[2].at && destination.distance >= path[2].at
+      ? (path[2].at - source.distance) / delta
+      : undefined,
+  }
+}
+
+export type ForestTravel = NonNullable<ReturnType<typeof forestTravel>>
+
+export function forestTravelFrame(travel: ForestTravel, progress: number): Forest {
+  if (progress >= 1) return travel.destination
+  const { source, destination, delta } = travel
+  return {
+    ...source,
+    branch: destination.branch,
+    stage: 'walking',
+    distance: Math.min(destination.distance - 1, Math.floor(source.distance + delta * Math.max(0, progress))),
+  }
+}
+
+
+// Pause briefly where the trail intersects a find. The reducer preserves the single
+// transaction to the next stop; this beat makes the intermediate waypoint visible.
+export function forestTravelTiming(travel: ForestTravel, elapsed: number) {
+  const find = travel.findAt
+  const pause = find === undefined ? 0 : 510
+  const findTime = (find ?? 0) * travel.duration
+  if (find !== undefined && elapsed >= findTime && elapsed < findTime + pause) {
+    return { progress: Math.min(find, 0.999999), finding: true, done: false }
+  }
+  const t = Math.max(0, Math.min(1, (elapsed - (elapsed >= findTime + pause ? pause : 0)) / travel.duration))
+  return { progress: t, finding: false, done: t >= 1 }
 }
