@@ -45,9 +45,9 @@ export type CombatIntent = {
 export function intent(b: CombatBattle): CombatIntent {
   if (b.id === 'watchman') {
     switch (b.round % 3) {
-      case 0: return { title: 'Поднимает меч', detail: 'На груди вспыхнул солнечный знак. Часовой готовит мощный удар.', damage: 0, armor: 3, multiplier: 1, kind: 'windup' }
-      case 1: return { title: 'Солнечный приговор', detail: 'Меч поднят для тяжёлого удара! Укрытие полностью защитит Нечто.', damage: 10, armor: 2, multiplier: 1, kind: 'heavy' }
-      default: return { title: 'Распахнутая броня', detail: 'Часовой опускает клинок и восстанавливается. Солнечный знак открыт — двойной урон.', damage: 0, armor: 0, multiplier: 2, kind: 'recover' }
+      case 0: return { title: 'Поднимает меч', detail: 'Займи позицию за обломками, чтобы ударить из тени во время вспышки.', damage: 0, armor: 3, multiplier: 1, kind: 'windup' }
+      case 1: return { title: 'Солнечный приговор', detail: b.shield ? 'Из тени можно достать знак. Выйдешь из укрытия — получишь часть удара.' : 'За обломками вспышка не достанет. После неё броня раскроется.', damage: 10, armor: b.shield ? -3 : 2, multiplier: 1, kind: 'heavy' }
+      default: return { title: 'Распахнутая броня', detail: 'Клинок опущен. Один ход на удар по открытому солнцу.', damage: 0, armor: 0, multiplier: 2, kind: 'recover' }
     }
   }
   if (b.id === 'backwater') {
@@ -86,14 +86,24 @@ export function validCombat(value: unknown): value is CombatBattle {
 export function skillReady(b: CombatBattle, move: RiverSkill) {
   return b.id === 'backwater' && riverLoadout(b.reserve).includes(move) && !b.rest?.[move]
 }
-function damageFor(i: CombatIntent, move: CombatMove) {
+export function damageFor(i: CombatIntent, move: CombatMove) {
   if (move === 'attack') return Math.max(1, 5 * i.multiplier - i.armor)
   if (move === 'pierce') return i.kind === 'guard' ? 6 : 4
   if (move === 'snare') return Math.max(1, 3 - i.armor)
   return 0
 }
+export function exposedDamage(b: CombatBattle) {
+  const i = intent(b)
+  return Math.max(0, i.damage - b.shield - (b.companion && i.damage >= 4 ? 3 : 0))
+}
 export function autoChoice(b: CombatBattle): CombatMove {
   const i = intent(b)
+  if (b.id === 'watchman') {
+    if (damageFor(i,'attack') >= b.enemyHp || i.kind === 'recover') return 'attack'
+    if (i.kind === 'windup') return b.tactic === 'guarded' || b.heroHp <= (b.companion ? 4 : 7) ? 'attack' : 'cover'
+    const cost = exposedDamage(b)
+    return b.heroHp > cost && (b.tactic === 'aggressive' || (b.tactic === 'balanced' && b.shield && b.heroHp - cost >= 10)) ? 'attack' : 'cover'
+  }
   if (b.id === 'backwater') {
     if (damageFor(i,'attack') >= b.enemyHp) return 'attack'
     if (skillReady(b,'pierce') && damageFor(i,'pierce') >= b.enemyHp) return 'pierce'
@@ -126,7 +136,7 @@ export function combatTurn(b: CombatBattle, action: CombatAction): CombatBattle 
   if (move === 'mend') heroHp = Math.min(b.heroMax, heroHp + 5)
   const actionLines: Record<CombatMove, string> = {
     attack: 'Нечто бьёт тенью: ' + raw + ' урона.',
-    cover: b.id === 'backwater' ? 'Нечто юркает за опору моста.' : 'Нечто уходит под укрытие.',
+    cover: b.id === 'watchman' ? 'Нечто скользит за обломки.' : b.id === 'backwater' ? 'Нечто юркает за опору моста.' : 'Нечто уходит под укрытие.',
     snare: stopped ? 'Теневой захват стягивает лапы ползуна. Рывок сорван.' : 'Нечто стягивает врага тенью: ' + raw + ' урона.',
     pierce: i.kind === 'guard' ? 'Тень прошивает тину: ' + raw + ' урона.' : 'Нечто пронзает врага тенью: ' + raw + ' урона.',
     mend: 'Нечто собирает рассеянную тень: +' + (heroHp - b.heroHp) + ' к здоровью.',
@@ -141,7 +151,7 @@ export function combatTurn(b: CombatBattle, action: CombatAction): CombatBattle 
   }
   let incoming = 0
   if (enemyHp > 0) {
-    incoming = stopped ? 0 : Math.max(0, i.damage - b.shield - guard - (move === 'cover' ? 10 : 0))
+    incoming = stopped ? 0 : Math.max(0, exposedDamage(b) - (move === 'cover' ? 10 : 0))
     heroHp = Math.max(0, heroHp - incoming)
     if (incoming) events.push(encounterNames[b.id] + ' наносит ' + incoming + ' урона.')
     else if (i.damage && !stopped) events.push('Удар отражён.')
@@ -150,6 +160,6 @@ export function combatTurn(b: CombatBattle, action: CombatAction): CombatBattle 
   }
   const rest = b.id === 'backwater' ? Object.fromEntries((Object.keys(riverSkills) as RiverSkill[]).map(key =>
     [key, key === move ? riverSkills[key].cooldown : Math.max(0, (b.rest?.[key] ?? 0) - 1)])) : undefined
-  return { ...b, ...(rest ? { rest, last: { move, incoming, stopped, impact: Math.min(raw, b.enemyHp) } } : {}), heroHp, enemyHp, shield, round:b.round+1, result: enemyHp === 0 ? 'win' : heroHp === 0 ? 'loss' : 'ongoing', log:events.slice(-8) }
+  const last = { move, incoming, stopped, impact: Math.min(raw, b.enemyHp) }
+  return { ...b, ...(rest ? { rest, last } : b.id === 'watchman' ? { last } : {}), heroHp, enemyHp, shield, round:b.round+1, result: enemyHp === 0 ? 'win' : heroHp === 0 ? 'loss' : 'ongoing', log:events.slice(-8) }
 }
-
