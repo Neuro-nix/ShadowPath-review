@@ -12,16 +12,19 @@ jobs:
       run:
         working-directory: review-package
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: review-package/package-lock.json
       - run: npm ci --no-audit
-      - run: npm test
+      - run: |
+          set -o pipefail
+          npm test | tee "$RUNNER_TEMP/tests.txt"
+          tail -8 "$RUNNER_TEMP/tests.txt" >> "$GITHUB_STEP_SUMMARY"
       - name: Legacy battles and prepared counter
         if: always()
         run: |
@@ -62,10 +65,12 @@ jobs:
           page.on('pageerror',e=>errors.push(e.message))
           const url='http://127.0.0.1:4173/?playtest=trail-and-river'
           const key='shadow-path-trail-and-river-playtest-1'
-          const report=s=>{console.log(s);appendFileSync(process.env.GITHUB_STEP_SUMMARY,s+'\n\n')}
+          const report=s=>{console.log(s);appendFileSync(process.env.GITHUB_STEP_SUMMARY,'\n'+s+'\n\n')}
           const shot=async name=>{await page.screenshot({path:`screens/${name}.png`});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))}
-          const tap=async selector=>page.locator(selector).first().tap()
-          const press=async name=>page.getByRole('button',{name}).first().tap()
+          const press=async name=>{
+            const button=page.getByRole('button',{name}).first()
+            await button.waitFor();await page.waitForTimeout(850);await button.tap()
+          }
           const won=async()=>page.getByText('Победа!',{exact:true}).waitFor({timeout:18000})
           try {
             await page.goto(url)
@@ -88,11 +93,10 @@ jobs:
             await page.locator('.woods.brook:not(:has(.inMotion))').waitFor()
             await shot('brook')
             const frames=await page.evaluate(()=>window.trace)
-            report('390×844 · stump → brook; frames '+frames.length+'; outside or under panel '+frames.filter(f=>f[2]).length+'; sampled positions '+JSON.stringify(frames.filter((_,i)=>i%25===0)))
-            assert(frames.length>2)
-            await tap('.trailPanel .commands .primary')
-            await press(/По следам/)
-            for(const label of [/Подойти ближе/,/Прислушаться/,/Оглядеться/,/К карте мира/,/На Речную заводь/,/К точке/]) await press(label)
+            report('390×844 · stump → brook; frames '+frames.length+'; outside or under panel '+frames.filter(f=>f[2]).length)
+            assert(frames.length>2 && !frames.some(f=>f[2]))
+            await page.locator('.trailPanel .commands .primary').tap()
+            for(const label of [/По следам/,/Подойти ближе/,/Прислушаться/,/Оглядеться/,/К карте мира/,/На Речную заводь/,/К точке/]) await press(label)
             await page.locator('.rc-battle').waitFor()
             for(const [n,re] of [/захват/i,/прокол/i,/удар тенью/i].entries()){
               await shot('river'+n)
@@ -126,11 +130,11 @@ jobs:
           await browser.close()
           assert.deepEqual(errors,[])
           JS
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: watchman-playtest
-          retention-days: 5
+          retention-days: 14
           path: |
             review-package/screens
             review-package/dist/Shadow-Path.html
