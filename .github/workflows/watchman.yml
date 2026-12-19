@@ -1,0 +1,92 @@
+name: Watchman checks
+on:
+  push:
+    branches: [Neuro-nix-patch-1]
+permissions:
+  contents: read
+jobs:
+  campaign:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: review-package
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test
+      - name: Legacy battles and prepared counter
+        if: always()
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict'
+          import {validCombat,createCombat,combatTurn} from './src/tide/regionCombat.ts'
+          const old = {version:1,id:'watchman',companion:true,tactic:'balanced',round:1,heroHp:20,heroMax:20,enemyHp:23,enemyMax:26,shield:0,result:'ongoing',log:[]}
+          assert(validCombat(old))
+          assert(validCombat({...old,id:'backwater',enemyHp:12,enemyMax:12}))
+          assert.equal(combatTurn(old,'cover').heroHp,20)
+          assert.equal(combatTurn(old,'attack').heroHp,13)
+          const rush=combatTurn(combatTurn(createCombat('watchman',true),'cover'),'attack')
+          assert.equal(rush.heroHp,16)
+          assert.equal(rush.enemyHp,17)
+          assert.equal(combatTurn(rush,'attack').enemyHp,6)
+          for(const tactic of ['balanced','aggressive','guarded']) for(const companion of [true,false]) {
+            let b=createCombat('watchman',companion,tactic)
+            while(b.result==='ongoing' && b.round<15){b=combatTurn(b,'auto');assert(validCombat(JSON.parse(JSON.stringify(b))))}
+            assert.equal(b.result,'win'); console.log(tactic,companion,b.round,b.heroHp)
+          }
+          JS
+      - run: npm run lint
+        if: always()
+      - run: npm run build
+        if: always()
+      - name: Mobile route
+        if: always()
+        run: |
+          npm install --no-save --package-lock=false playwright@1.56.1
+          npm run preview -- --host 127.0.0.1 &
+          sleep 3
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright'
+          const browser=await chromium.launch({channel:'chrome'})
+          const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
+          page.on('pageerror',e=>console.error(e))
+          await page.goto('http://127.0.0.1:4173/?playtest=trail-and-river')
+          for(let n=0;n<22;n++){
+            await page.waitForTimeout(2300)
+            const buttons=page.locator('button:visible:enabled')
+            const labels=await buttons.evaluateAll(bs=>bs.map(b=>b.getAttribute('aria-label')||b.innerText))
+            console.log(n,labels.join('|'))
+            await page.screenshot({path:`screens/${n}.png`})
+            if(await page.locator('.rc-battle').count()){
+              for(const re of [/захват/i,/прокол/i,/удар тенью/i,/автобой/i]){
+                const btn=page.getByRole('button',{name:re}).first()
+                if(await btn.isVisible() && await btn.isEnabled()) await btn.click()
+                await page.waitForTimeout(700)
+                console.log(await page.locator('.rc-battle').innerText())
+              }
+              await page.waitForTimeout(8000)
+              console.log(await page.locator('.rc-battle').innerText());break
+            }
+            let hit=-1
+            for(const re of [/пню|пень|пня/i,/ручь|ручей/i,/заводь|заводи/i,/переправ/i,/продолжить|далее|дальше|в путь|отправиться|начать бой|в бой|вернуться|осмотреть|забрать|к карте|выйти|идти|к костру/i]){
+              hit=labels.findIndex(s=>re.test(s)); if(hit>=0)break
+            }
+            if(hit<0)break
+            await buttons.nth(hit).click({timeout:3000})
+          }
+          await browser.close()
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: watchman-playtest
+          retention-days: 5
+          path: |
+            review-package/screens
+            review-package/dist/Shadow-Path.html
