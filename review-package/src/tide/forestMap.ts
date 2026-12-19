@@ -6,9 +6,9 @@ type Point = (typeof forestMap.points)[number]
 
 export const mapSize = forestMap.size
 
-/** Route point of the drawn map for a game trail node (names are shared by the game and the map). */
-export function mapPoint(name: string): Point | undefined {
-  return forestMap.points.find((p) => p.name === name)
+/** The game uses stable Studio IDs. Names remain supported for map inspection. */
+export function mapPoint(key: string): Point | undefined {
+  return forestMap.points.find((p) => p.id === key) ?? forestMap.points.find((p) => p.name === key)
 }
 
 /** Walk trajectory between two trail nodes, following the drawn path. Straight line if not linked. */

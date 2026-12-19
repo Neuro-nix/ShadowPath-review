@@ -1,35 +1,60 @@
 .woods .painting {
   filter: brightness(0.69);
 }
+.landscape.woods.onTrail {
+  margin-bottom: 0;
+  flex-basis: calc(280px + env(safe-area-inset-top));
+}
+.landscape.onTrail::after {
+  display: none;
+}
 .woodMap {
   position: absolute;
-  inset: 0 0 -6px;
-  z-index: 1;
+  inset: 0;
   overflow: hidden;
-  background: #142417;
   touch-action: manipulation;
+  background: var(--ink);
 }
 .woodMap::after {
   content: '';
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(#040f1cb0, transparent calc(70px + env(safe-area-inset-top)));
+  background:
+    linear-gradient(#040f1c99, transparent calc(82px + env(safe-area-inset-top))),
+    linear-gradient(to top, var(--ink) 2%, #081823cc 8%, transparent 23%),
+    radial-gradient(ellipse, transparent 43%, #06162244 94%);
 }
 .woodWorld {
   position: absolute;
   top: 0;
   left: 0;
-  transition:
-    transform 0.6s ease,
-    width 0.6s ease,
-    height 0.6s ease;
+  transition: transform 0.5s ease, width 0.5s ease, height 0.5s ease;
 }
-.landscape.woods:has(.woodMap)::after {
-  inset: 88% 0 -16%;
+.woodWorld.northEdge img {
+  mask-image: linear-gradient(transparent, black 42px);
+}
+.coals, .firelight {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 50%;
+}
+.coals {
+  margin: -2.2% 0 0 -2.9%;
+  width: 1.8%;
+  height: 0.8%;
+  background: radial-gradient(ellipse, #ffdf91, #ee7623 35%, #502a12c9 64%, transparent);
+  box-shadow: 0 0 13px 4px #ff8c3b99;
+}
+.firelight {
+  width: 17%;
+  aspect-ratio: 1;
+  translate: -58% -50%;
+  background: radial-gradient(#ffa040b3, #ffae424f 34%, transparent 70%);
+  mix-blend-mode: screen;
 }
 .woodWorld img,
-.woodWorld svg {
+.trailLines {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -37,80 +62,222 @@
   user-select: none;
   pointer-events: none;
 }
+.onTrail .wood, .trailPanel .wood {
+  --tone: #ffda8f;
+  --haze: #ffb33d88;
+  --tint: #392d20;
+}
+.onTrail .ore, .trailPanel .ore {
+  --tone: #a4ffef;
+  --haze: #48e8d599;
+  --tint: #11403e;
+}
+.trailLines {
+  fill: none;
+  stroke-linecap: round;
+  stroke-dasharray: 0.1 8;
+  filter: drop-shadow(0 1px 1px #081725d9);
+}
+.trailLines polyline {
+  stroke: var(--tone);
+}
 .woodWorld .place,
+.knownPlace,
+.trailStop,
 .walker {
   position: absolute;
-  transform: translate(-50%, -50%);
+  translate: -50% -50%;
 }
 .woodWorld .place {
+  color: var(--tone, #ffe1a6);
   display: grid;
-  justify-items: center;
-  gap: 3px;
-  padding: 8px;
-  margin: 0;
-  border: 0;
-  background: none;
-  color: #e9f2ea;
-  font: 600 clamp(11px, 3.4cqw, 14px) system-ui;
-  cursor: default;
+  place-items: center;
+  width: 100px;
+  height: 54px;
+  border-radius: 32px;
+  font: 600 13px system-ui;
+  text-shadow: 0 1px 3px #050c15;
 }
-.woodWorld .place i {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  border: 2px solid #f3ead2b0;
-  background: #081b2860;
+.woodWorld .place b,
+.trailStop {
+  display: block;
+  position: absolute;
+  white-space: nowrap;
+  border: 1px solid;
+  border-radius: 24px;
+  padding: 4px 9px;
+  background: #071721f5;
+  box-shadow: 0 2px 5px #03090c8c;
+  font: 600 clamp(11px,3.3cqw,13px) system-ui;
+  max-width: 116px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .woodWorld .place b {
-  white-space: nowrap;
-  padding: 3px 8px;
-  border-radius: 14px;
-  background: #081b28d0;
-  border: 1px solid #afcab050;
+  translate: -50% 0;
+  width: max-content;
+  top: 100%;
 }
-.woodWorld .place.hidden {
-  opacity: 0.45;
+.findRing {
+  position: relative;
+  width: 51px;
+  height: 51px;
+  border-radius: 50%;
+  border: 2px solid;
+  background: radial-gradient(transparent 35%, var(--haze));
+  box-shadow: 0 0 0 2px #06131fb3, 0 0 18px 4px var(--haze);
 }
-.woodWorld .place.goal {
-  cursor: pointer;
+.woodWorld .place i,
+.woodWorld .via {
+  display: grid;
+  place-items: center;
+  border: 1.5px solid;
+  border-radius: 50%;
+  background: #0b1c25;
+  width: 32px;
+  height: 32px;
+  box-shadow: 0 1px 7px #040a12a6, 0 0 13px var(--haze, #efbc6075);
 }
-.woodWorld .place.goal i {
-  width: 26px;
-  height: 26px;
-  border-color: #ffda9e;
-  box-shadow: 0 0 14px #f9bf55a0;
-  animation: placePulse 1.6s ease-in-out infinite;
+.findRing i {
+  position: absolute;
+  left: 50%;
+  top: -5px;
+  translate: -50% -50%;
 }
-.woodWorld .place.goal b {
-  color: #ffda9e;
-  border-color: #ffda9e;
+.findRing::after {
+  content: '';
+  position: absolute;
+  inset: -7px;
+  border-radius: inherit;
+  border: 1px solid;
+  opacity: 0.5;
+  animation: ripple 2.8s ease-out infinite;
 }
-.walker svg {
-  display: block;
-  width: 100%;
-  height: auto;
+@keyframes ripple {
+  0% { opacity: 0.7; transform: scale(.9) }
+  72%, 100% { opacity: 0; transform: scale(1.43) }
 }
-@keyframes placePulse {
-  50% {
-    transform: scale(1.15);
-  }
+.trailStop {
+  translate: -50% -62%;
+  color: #fff4d8;
+  border-color: #f9ebc463;
+}
+.woodWorld .destination b {
+  max-width: 150px;
+  top: auto;
+  bottom: calc(100% - 7px);
+}
+.woodWorld .closeGoal i {
+  opacity: 0;
+}
+.woodWorld .closeGoal b {
+  bottom: calc(100% + 17px);
+}
+.woodWorld .via {
+  width: 44px;
+  height: 44px;
+  background: #0b1b23bd;
+  border: 0;
+}
+.knownPlace {
+  width: 9px;
+  height: 9px;
+  border: 1px solid #eee9ce;
+  background: #081824a1;
+  rotate: 45deg;
 }
 .walker {
   width: 48px;
-  z-index: 2;
-  filter: drop-shadow(0 0 5px #9affe3);
-  transform: translate(-50%, -88%);
-  transition:
-    top 0.6s ease,
-    left 0.6s ease;
+  translate: -50% -89%;
+  pointer-events: none;
+  filter: drop-shadow(0 0 5px #9affe3) drop-shadow(0 2px 3px #0a1722);
+  transition: top 0.5s ease, left 0.5s ease;
 }
 .forestText .commands {
   display: grid;
   gap: 9px;
 }
-.forestText .commands small {
-  text-align: center;
-  color: #f8cf96;
+.narrative.trailPanel {
+  z-index: 1;
+  margin-top: -44px;
+  padding: 0 4.6% calc(7px + env(safe-area-inset-bottom));
+}
+.narrative.trailPanel p {
+  text-wrap: balance;
+  font: 14px/1.42 system-ui;
+  color: #e3eded;
+  margin: 0 0 14px;
+  text-shadow: 0 1px 3px #061421;
+}
+.trailStats {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  align-items: center;
+  color: #c3d3d7;
+  font: 500 clamp(11px,3.2cqw,13px) system-ui;
+}
+.trailStats .loot { gap: 8px; font: inherit }
+.trailStats .loot span { gap: 3px }
+.trailPanel .meter {
+  height: 3px;
+  margin: 8px 0 14px;
+}
+.narrative.trailPanel h1 {
+  font-size: clamp(25px,7.5cqw,31px);
+  margin: 0 0 12px;
+}
+.trailCost {
+  font: 14px system-ui;
+  color: #c9d9dc;
+  margin: -6px 0 14px;
+}
+.trailChoices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  gap: 9px;
+}
+.trailChoices button {
+  padding: 11px 2px;
+  border: 1px solid color-mix(in srgb,var(--tone) 74%,transparent);
+  background: linear-gradient(150deg,var(--tint),#101f2a);
+  border-radius: 15px;
+  color: #f6f4e9;
+  font: 500 14px system-ui;
+}
+.trailChoices strong {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+  font-size: clamp(14px,4cqw,17px);
+  font-weight: 620;
+  color: var(--tone);
+  margin-bottom: 4px;
+}
+.trailPanel .trailChoices small {
+  color: #b5c7c8;
+  font-size: 12px;
+  margin-top: 4px;
+}
+.trailChoices .ore small { color: #ffc597 }
+.trailPanel .textButton {
+  color: #c4d5da;
+  min-height: 44px;
+  margin-top: 4px;
+}
+@media (max-height: 685px) {
+  .narrative.trailPanel { margin-top: -27px; padding-bottom: env(safe-area-inset-bottom) }
+  .narrative.trailPanel p { font: 13px/1.3 system-ui; margin-bottom: 8px }
+  .trailPanel .meter { margin: 6px 0 7px }
+  .narrative.trailPanel h1 { font-size: 24px; margin-bottom: 7px }
+  .trailCost { font-size: 12px; margin: 0 0 8px }
+  .trailChoices button { padding: 6px 2px; font-size: 13px }
+  .trailPanel .trailChoices small { margin-top: 2px }
+  .trailPanel .textButton { margin: 0; font-size: 13px }
+  .trailStop { font-size: 11px }
+  .findRing { width: 44px; height: 44px }
+  .woodWorld .find b { top: calc(100% - 3px) }
 }
 .stores {
   display: flex;

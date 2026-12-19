@@ -1,118 +1,17 @@
 import { Shadow } from './CaveArt'
-import { beddingWood, path, thicket, total, type Forest, type ForestAction } from './forest'
+import { beddingWood, forkChoices, nextStop, path, thicket, total, type Forest, type ForestAction } from './forest'
 import type { Game } from './game'
-import { Picture, fmt, Loot, Meter } from './visuals'
+import { Picture, fmt, Icon, Loot, Meter } from './visuals'
 import cave from './art/cavern.webp'
-import forestArt from './art/forest-map.webp'
-import { along, mapPoint, mapSize, rest, trajectory, type Pt } from './forestMap'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { TrailMap } from './TrailMap'
 import './forest.css'
 
-const choices: Partial<Record<Forest['stage'], Record<string, ForestAction['do']>>> = {
-  fork: { 'Старый пень': 'stump', Заросли: 'thicket' },
-  brook: { 'Старая стоянка': 'follow' },
-  camp: { Следы: 'track', Поляна: 'track' },
+const plural = new Intl.PluralRules('ru')
+function stepCount(n: number) {
+  const form = plural.select(n)
+  return fmt(n) + ' ' + (form === 'one' ? 'шаг' : form === 'few' ? 'шага' : 'шагов')
 }
-function TrailMap({ f, act, steps }: { f: Forest; act: (a: ForestAction['do']) => void; steps: () => void }) {
-  const d = f.distance
-  const nodes = [...path]
-  if (f.branch === 'thicket') nodes[2] = thicket
-  const found = nodes.findIndex((n) => n.at > d)
-  const i = found < 0 ? nodes.length - 1 : Math.max(1, found)
-  const prev = nodes[i - 1],
-    dest = nodes[i] ?? nodes[nodes.length - 1]
-  const t = dest.at > prev.at ? (d - prev.at) / (dest.at - prev.at) : 1
-  const way = trajectory(prev.name, dest.name)
-  const hero = along(way, t)
-  const goal = mapPoint(dest.name) ?? hero
-  const box = useRef<HTMLDivElement>(null)
-  const [view, setView] = useState({ w: 0, h: 0 })
-  useLayoutEffect(() => {
-    const el = box.current
-    if (!el) return
-    const measure = () => setView({ w: el.clientWidth, h: el.clientHeight })
-    measure()
-    const ro = new ResizeObserver(measure)
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [])
-  // Camera: frame the hero together with the places one can go next, as close as they allow.
-  const pick = choices[f.stage] ?? {}
-  const focus = [hero, goal, ...Object.keys(pick).flatMap((n) => mapPoint(n) ?? [])]
-  const minX = Math.min(...focus.map((p) => p.x)),
-    maxX = Math.max(...focus.map((p) => p.x))
-  const minY = Math.min(...focus.map((p) => p.y)),
-    maxY = Math.max(...focus.map((p) => p.y))
-  // Visible band: below the header, above the fade into the text panel.
-  const top = 64,
-    bottom = view.h * 0.9
-  const seen = bottom - top
-  const k = Math.min(
-    view.w / 1300,
-    Math.max(view.w / mapSize.width, Math.min(view.w / (maxX - minX + 560), seen / (maxY - minY + 520))),
-  )
-  const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
-  const tx = clamp(view.w / 2 - ((minX + maxX) / 2) * k, view.w - mapSize.width * k, 0)
-  const ty = clamp((top + bottom) / 2 - ((minY + maxY) / 2) * k, view.h - mapSize.height * k, 0)
-  const here = t >= 1 ? dest.name : t <= 0 ? prev.name : ''
-  const labels = [...path, thicket]
-  const pct = (p: Pt) => ({
-    left: (p.x / mapSize.width) * 100 + '%',
-    top: (p.y / mapSize.height) * 100 + '%',
-  })
-  return (
-    <div className="woodMap" ref={box} aria-label="Карта лесной окраины">
-      {view.w > 0 && (
-        <div
-          className="woodWorld"
-          style={{ width: mapSize.width * k, height: mapSize.height * k, transform: `translate(${tx}px, ${ty}px)` }}
-        >
-          <img src={forestArt} alt="" draggable={false} />
-          <svg viewBox={`0 0 ${mapSize.width} ${mapSize.height}`} aria-hidden="true">
-            {f.stage === 'walking' && (
-              <polyline
-                points={rest(way, t)
-                  .map((p) => `${p.x},${p.y}`)
-                  .join(' ')}
-                fill="none"
-                stroke="#ffe3a6"
-                strokeWidth="9"
-                strokeLinecap="round"
-                strokeDasharray="1 26"
-                opacity=".9"
-              />
-            )}
-          </svg>
-          {labels.map((n) => {
-            const at = mapPoint(n.name)
-            if (!at) return null
-            const action = pick[n.name]
-            const active = !!action || (f.stage === 'walking' && n === dest)
-            const seen = n === thicket ? f.explored & 2 : n === path[2] ? f.explored & 1 : n.at <= f.known
-            const tap = action ? () => act(action) : f.stage === 'walking' && n === dest ? steps : undefined
-            return (
-              <button
-                key={n.name}
-                type="button"
-                className={'place' + (active ? ' goal' : '') + (seen || active ? '' : ' hidden')}
-                style={pct(at)}
-                disabled={!tap}
-                onClick={tap}
-                aria-label={n.name}
-              >
-                <i />
-                {(active || seen) && n.name !== here && <b>{n.name}</b>}
-              </button>
-            )
-          })}
-          <div className="walker" style={pct(hero)}>
-            <Shadow legs />
-          </div>
-        </div>
-      )}
-    </div>
-  )
-}
+
 function Campfire({ f }: { f: Forest }) {
   return (
     <svg viewBox="0 0 360 300" className="campfire" role="img" aria-label="Девушка и её спутник у огня">
@@ -149,9 +48,8 @@ function Campfire({ f }: { f: Forest }) {
     </svg>
   )
 }
-function Art({ f, act, steps }: { f: Forest; act: (a: ForestAction['do']) => void; steps: () => void }) {
+function Art({ f }: { f: Forest }) {
   const home = ['rebirth', 'home', 'report'].includes(f.stage)
-  const people = ['travelers', 'death'].includes(f.stage)
   return (
     <div className={'landscape woods ' + f.stage}>
       {home ? (
@@ -206,16 +104,10 @@ function Art({ f, act, steps }: { f: Forest; act: (a: ForestAction['do']) => voi
           <div className="painting">
             <Picture art="edge" />
           </div>
-          {people ? (
-            <>
-              <Campfire f={f} />
-              <div className={'watcher ' + f.choice}>
-                <Shadow legs />
-              </div>
-            </>
-          ) : (
-            <TrailMap f={f} act={act} steps={steps} />
-          )}
+          <Campfire f={f} />
+          <div className={'watcher ' + f.choice}>
+            <Shadow legs />
+          </div>
         </>
       )}
     </div>
@@ -233,7 +125,9 @@ export function ForestView({
   steps: () => void
 }) {
   const d = f.distance
-  const next = d < 1000 && f.branch === 'thicket' ? thicket : path.find((n) => n.at > d)
+  const next = d >= path[1].at && d < thicket.at && f.branch === 'thicket' ? thicket : path.find((n) => n.at > d)
+  const stop = nextStop(d)
+  const distance = stepCount(stop.at - d)
   const take = (a: ForestAction['do'], text: string, minor = false) => (
     <button className={minor ? 'outline wide' : 'primary'} onClick={() => act(a)}>
       {text}
@@ -248,7 +142,7 @@ export function ForestView({
     map: 'Карта',
     walking: next?.name,
     fork: 'Две тропы',
-    brook: 'У ручья',
+    brook: path[3].name,
     camp: 'Ещё тёплые угли',
     travelers: 'Двое у огня',
     death: 'Мгновение',
@@ -259,16 +153,16 @@ export function ForestView({
   const copy = {
     map: '',
     walking:
-      d >= 3000
+      d >= path[5].at
         ? 'На сырой земле — два ряда следов. Один след почти вдвое длиннее другого.'
-        : d >= 2300
+        : d >= path[4].at
           ? 'От кострища вглубь леса тянутся следы.'
-          : d >= 1500
+          : d >= path[3].at
             ? 'Ветер принёс запах дыма.'
-            : d >= 1000
+            : d >= path[2].at
               ? 'Меж корнями звенит вода.'
               : 'На свежем срезе дерева блестит смола. Тропа уходит под корни.',
-    fork: 'Подбираю ветку. У пня есть ещё. В зарослях блестит руда, но в листве шевелится зверёк.',
+    fork: 'У пня лежат сухие ветки. Справа блестит руда. В листве кто-то шуршит.',
     brook:
       (f.branch === 'stump'
         ? 'В трухлявом пне нашлась сухая древесина.'
@@ -293,50 +187,64 @@ export function ForestView({
         ? 'Остался только холодный круг золы. Я вернулся в пещеру.'
         : 'Я вернулся в пещеру. В следующий раз начну у входа в лес.',
   }[f.stage]
-  const onTrail = ['walking', 'fork', 'brook', 'camp'].includes(f.stage)
+  if (['walking', 'fork', 'brook', 'camp'].includes(f.stage)) {
+    const fork = f.stage === 'fork'
+    return (
+      <>
+        <div className={'landscape woods onTrail ' + f.stage}>
+          <TrailMap f={f} act={act} steps={steps} />
+        </div>
+        <div className="narrative forestText trailPanel" aria-live="polite">
+          <p>{copy}</p>
+          <div className="trailStats">
+            <span>Лесная окраина · {fmt(d)} / {fmt(total)}</span>
+            <Loot bag={f.loot} all />
+          </div>
+          <Meter value={d} max={total} />
+          <h1>{heading}</h1>
+          {fork ? (
+            <>
+              <div className="trailCost">{stepCount(path[2].at - d)} до находки · {fmt(stop.at - d)} до остановки</div>
+              <div className="trailChoices">
+                {forkChoices.map(({ node, action, icon }) => (
+                  <button key={action} className={icon} onClick={() => act(action)}>
+                    <strong><Icon name={icon} size={18} />{node.name}</strong>
+                    <span id={'reward-' + action}>
+                      {action === 'stump' ? '+3 древесины' : '75% · +3 руды'}
+                      <small>{action === 'stump' ? 'Без риска' : '25% · −1 древесина'}</small>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : (
+            <div className="commands">
+              {f.stage === 'walking' && next && (
+                <button className="primary" onClick={steps}>
+                  Ещё {stepCount(next.at - d)} · Добавить
+                </button>
+              )}
+              {f.stage === 'brook' && take('follow', stop.name + ' · ' + distance)}
+              {f.stage === 'camp' && take('track', 'По следам · ' + distance)}
+            </div>
+          )}
+          <button className="textButton" onClick={() => act('retreat')}>
+            Забрать добычу и уйти · бесплатно
+          </button>
+        </div>
+      </>
+    )
+  }
   return (
     <>
-      <Art f={f} act={act} steps={steps} />
+      <Art f={f} />
       <div className="narrative forestText" aria-live="polite">
         <div className="eyebrow">
-          {onTrail
-            ? `Лесная окраина · ${fmt(d)} / ${fmt(total)}`
-            : f.stage === 'death'
-              ? 'Тишина'
-              : f.stage === 'travelers'
-                ? 'Поляна · 4 000 шагов'
-                : 'Пещера'}
+          {f.stage === 'death' ? 'Тишина' : f.stage === 'travelers' ? path[6].name + ' · ' + stepCount(total) : 'Пещера'}
         </div>
         <h1>{heading}</h1>
         <p>{copy}</p>
-        {onTrail && (
-          <>
-            <Meter value={d} max={total} />
-            <div className="stores">
-              В пути <Loot bag={f.loot} all />
-            </div>
-          </>
-        )}
         <div className="commands">
-          {f.stage === 'walking' && next && (
-            <button className="primary" onClick={steps}>
-              Ещё {fmt(next.at - d)} шагов · Добавить
-            </button>
-          )}
-          {f.stage === 'fork' && (
-            <>
-              {take('stump', 'Пень · 600 · +3 древесины')}
-              {take('thicket', 'Заросли · 600 · шанс 75% на +3 руды', true)}
-              <small>Неудача в зарослях: −1 древесина из добычи.</small>
-            </>
-          )}
-          {f.stage === 'brook' && take('follow', 'К стоянке · 800 шагов')}
-          {f.stage === 'camp' && take('track', 'По следам к поляне · 1 700 шагов')}
-          {onTrail && (
-            <button className="textButton" onClick={() => act('retreat')}>
-              Забрать добычу и уйти · бесплатно
-            </button>
-          )}
           {f.stage === 'travelers' && (
             <>
               {take('approach', 'Подойти ближе')}

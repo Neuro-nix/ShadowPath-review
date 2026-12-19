@@ -1,16 +1,32 @@
 import type { Game } from './game.ts'
 import { empty, type Pouch } from './lands.ts'
+import { mapPoint } from './forestMap.ts'
+
+// Studio supplies names and positions. Progress and events stay in the game.
+function place(id: string, at: number) {
+  const point = mapPoint(id)
+  if (!point) throw new Error(`Нет точки маршрута ${id}`)
+  return { ...point, at }
+}
 
 export const path = [
-  { name: 'Вход в лес', at: 0, x: 50, y: 91 },
-  { name: 'Развилка', at: 400, x: 43, y: 77 },
-  { name: 'Старый пень', at: 1000, x: 21, y: 62 },
-  { name: 'Лесной ручей', at: 1500, x: 52, y: 48 },
-  { name: 'Старая стоянка', at: 2300, x: 32, y: 34 },
-  { name: 'Следы', at: 3000, x: 61, y: 19 },
-  { name: 'Поляна', at: 4000, x: 44, y: 5 },
+  place('rp_entry', 0),
+  place('rp_fork', 400),
+  place('rp_stump', 1000),
+  place('rp_brook', 1500),
+  place('rp_camp', 2300),
+  place('rp_tracks', 3000),
+  place('rp_glade', 4000),
 ]
-export const thicket = { name: 'Заросли', at: 1000, x: 78, y: 62 }
+export const thicket = place('rp_thicket', path[2].at)
+export const forkChoices = [
+  { node: path[2], action: 'stump', icon: 'wood' },
+  { node: thicket, action: 'thicket', icon: 'ore' },
+] as const
+const stops = [path[1], path[3], path[4], path[6]]
+export function nextStop(distance: number) {
+  return stops.find((p) => p.at > distance) ?? path[6]
+}
 export const total = path[6].at
 export const beddingWood = 2
 const actions = {
@@ -69,7 +85,7 @@ export function validForest(f: Forest) {
 }
 export function untilStop(f: Forest) {
   if (f.stage !== 'walking') return 0
-  return ([1, 3, 4, 6].map((i) => path[i].at).find((n) => n > f.distance) ?? total) - f.distance
+  return nextStop(f.distance).at - f.distance
 }
 function settle(g: Game, f: Forest) {
   for (const k of ['wood', 'ore', 'gold'] as const) g.inventory[k] += f.loot[k]
@@ -83,11 +99,11 @@ export function advanceForest(g: Game, f: Forest) {
   g.steps.spent += spend
   g.steps.bank -= spend
   f.known = Math.max(f.distance, f.known)
-  if (before < 400 && f.distance === 400) {
+  if (before < path[1].at && f.distance === path[1].at) {
     f.loot.wood++
     f.stage = 'fork'
   }
-  if (before < 1000 && f.distance >= 1000) {
+  if (before < path[2].at && f.distance >= path[2].at) {
     if (f.branch === 'stump') {
       f.loot.wood += 3
       f.explored |= 1
@@ -97,11 +113,11 @@ export function advanceForest(g: Game, f: Forest) {
       else f.loot.wood--
     }
   }
-  if (f.distance === 1500) {
+  if (f.distance === path[3].at) {
     f.loot.ore++
     f.stage = 'brook'
   }
-  if (f.distance === 2300) {
+  if (f.distance === path[4].at) {
     f.loot.gold += 5
     f.stage = 'camp'
   }
