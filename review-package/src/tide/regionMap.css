@@ -1,0 +1,32 @@
+.region-map {
+  position: relative;
+  isolation: isolate;
+  margin: 0 auto;
+  width: 100%;
+  max-width: 500px;
+  overflow: hidden;
+  border: 1px solid rgba(175, 181, 142, .30);
+  border-radius: 14px;
+  box-shadow: inset 0 0 22px #142b24, 0 8px 18px #0005;
+  background: #314b3a;
+  container-type: inline-size;
+}
+.region-map__art {display:block;width:100%;height:100%;}
+.region-map__point {
+  position:absolute; display:flex; flex-direction:column; align-items:center;
+  justify-content:flex-start; transform:translate(-50%,-17px); padding:0 2px; min-width:44px;
+  min-height:44px; max-width:89px; border:0; background:transparent; color:#f9efd1;
+  box-shadow:none; text-align:center; font-size:11px; line-height:1.15; font-weight:650;
+  cursor:pointer; z-index:2; appearance:none; touch-action:manipulation;
+}
+.region-map__point:disabled {opacity:.8; cursor:default;}
+.region-map__point:not(:disabled):hover .region-map__pin,
+.region-map__point:focus-visible .region-map__pin {outline:2px solid #f7dda0; outline-offset:2px;}
+.region-map__point.is-current {z-index:4;}
+.region-map__pin {display:grid;place-items:center; box-sizing:border-box; width:25px;height:25px;border-radius:50%;border:2px solid #e3ce91;background:#394e3d;box-shadow:0 0 0 3px #22322680; color:#fff3b8;font-weight:700;}
+.region-map__point:disabled:not(.is-current):not(.is-visited) .region-map__pin {border-color:#a6ad8a; background:#435343; color:#dfdfb5;}
+.region-map__point.is-current .region-map__pin {border-color:#f4d185;background:#28493c;box-shadow:0 0 0 4px #ebce8255,0 0 10px #ffe8a1; }
+.region-map__point.is-visited .region-map__pin {background:#3d6850; color:#d9f3d3;}
+.region-map__label {padding:3px 5px; margin-top:2px; background:#1c2c27e8;border:1px solid #c4c8a34a; border-radius:5px; max-width:100%; overflow-wrap:normal; text-shadow:0 1px 1px #000;}
+.region-map__point.is-current .region-map__label {background:#3e4b36;border-color:#e3c587;}
+@container (min-width: 420px) {.region-map__point {font-size:12px;max-width:104px;}.region-map__pin {width:28px;height:28px;}}

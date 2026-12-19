@@ -1,3 +1,4 @@
+import { actRegion, regionRemaining, travelRegion, type Region, type RegionAction } from './region.ts'
 import { advanceForest, actForest, untilStop, type Forest, type ForestAction } from './forest.ts'
 import {
   advanceTrail,
@@ -40,6 +41,7 @@ export type Game = {
   intro: 'ruins' | 'bell' | 'ferry' | 'home' | 'cave'
   prologue?: Prologue
   forest?: Forest
+  region?: Region
   steps: { day: string; raw: number; credited: number; bank: number; total: number; spent: number }
   inventory: Pouch
   evolution: HeroEvolutionState
@@ -57,6 +59,7 @@ export type Game = {
 }
 export type Action =
   | ForestAction
+  | RegionAction
   | StoryAction
   | { type: 'clock'; now: number }
   | { type: 'skip'; hours: number }
@@ -120,7 +123,7 @@ export function site(route: Route): Site | undefined {
   if (route.stage === 'last') return a.last
 }
 export const remaining = (g: Game) =>
-  g.forest?.stage === 'walking'
+  g.region?.trip ? regionRemaining(g) : g.forest?.stage === 'walking'
     ? untilStop(g.forest)
     : g.prologue
       ? g.prologue.scene === 'path'
@@ -173,6 +176,7 @@ function arrive(g: Game, r: Route, node: Site) {
   }
 }
 function travel(g: Game) {
+  if (g.region?.trip) return travelRegion(g)
   if (g.forest?.stage === 'walking') return advanceForest(g, g.forest)
   if (g.prologue) return advanceTrail(g.prologue, g.steps)
   if (g.intro === 'ruins') {
@@ -262,6 +266,7 @@ function claim(g: Game) {
 export function reduce(state: Game, action: Action): Game {
   const g: Game = {
     ...state,
+    region: state.region && { ...state.region, trip: state.region.trip && { ...state.region.trip } },
     forest: state.forest && { ...state.forest, loot: { ...state.forest.loot } },
     prologue: state.prologue && { ...state.prologue },
     clock: { ...state.clock },
@@ -272,6 +277,8 @@ export function reduce(state: Game, action: Action): Game {
     route: state.route && { ...state.route, log: [...state.route.log] },
   }
   const r = g.route
+  if (action.type === 'region') return actRegion(g, action) ? g : state
+  if (g.region?.trip && (action.type === 'forest' || action.type === 'story')) return state
   if (action.type === 'forest') return actForest(g, action) ? g : state
   if (g.forest && g.forest.stage !== 'map' && action.type === 'story') return state
   if (g.prologue && !['story', 'clock', 'skip', 'walk', 'read'].includes(action.type)) return state

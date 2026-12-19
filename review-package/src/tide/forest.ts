@@ -53,6 +53,7 @@ export type Forest = {
   choice?: 'approach' | 'shadow'
   open: boolean
   bedMade?: true
+  clasp?: true
   known: number
   explored: number
 }
@@ -80,6 +81,7 @@ export function validForest(f: Forest) {
     (!f.choice || ['approach', 'shadow'].includes(f.choice)) &&
     (!f.open || !!f.choice) &&
     (f.bedMade === undefined || (f.bedMade === true && f.open)) &&
+    (f.clasp === undefined || (f.clasp === true && f.open)) &&
     (f.stage !== 'walking' || f.distance < total)
   )
 }
@@ -124,6 +126,7 @@ export function advanceForest(g: Game, f: Forest) {
   if (f.distance === total) {
     if (f.open) {
       settle(g, f)
+      f.clasp = true
       f.stage = 'report'
     } else f.stage = 'travelers'
   }

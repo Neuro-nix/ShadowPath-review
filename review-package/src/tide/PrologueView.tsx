@@ -1,3 +1,4 @@
+import { RegionView } from './RegionView'
 import { ForestView, echoDrops } from './ForestView'
 import type { ForestAction } from './forest'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
@@ -233,7 +234,7 @@ export function PrologueView({
   const forest = () => setSheet('forest')
   useEffect(() => {
     frame.current?.scrollTo(0, 0)
-  }, [s, active?.stage])
+  }, [s, active?.stage, g.region?.trip?.id])
   useEffect(() => {
     if (!changing) return
     const timeout = setTimeout(() => setChanging(false), 3100)
@@ -432,6 +433,8 @@ export function PrologueView({
           </header>
           {active ? (
             <ForestView key={active.stage} g={g} f={active} act={act} steps={steps} />
+          ) : g.forest?.open && s === 'world' ? (
+            <RegionView game={g} send={send} onForest={forest} onHome={() => act('home')} onSteps={steps} />
           ) : (
             <>
               {' '}
@@ -468,6 +471,7 @@ export function PrologueView({
                 <Shadow legs={p.legs} />
               </div>
               <h2>Нечто</h2>
+              {g.evolution.stage === 'shadowborn' && <p>Форма · Тенерождённый</p>}
               <div className="between sub">
                 Уровень {level(g)} <b>Сила {power(g)}</b>
               </div>

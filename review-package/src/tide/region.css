@@ -1,0 +1,15 @@
+.pr-region{box-sizing:border-box;padding:clamp(12px,4vw,24px);border-radius:14px;background:linear-gradient(#182524,#14201e);color:#eae8d9}
+.pr-region h1{margin:.2em 0 .35em}
+.pr-region p{margin:.4em 0 .65em}
+.pr-story{margin:12px 0 8px;padding:10px 13px;background:#25342f;border-left:3px solid #a1946d;border-radius:5px}
+.pr-story h2{margin:0 0 5px;font-size:1.2em}
+.pr-controls{display:flex;gap:8px;flex-direction:column;padding:3px 0}
+.pr-controls button{min-height:44px}
+
+.pr-global{position:relative;border:1px solid #5b7462;border-radius:15px;background:#23362d;padding-bottom:12px;overflow:hidden;display:grid;gap:10px}
+.pr-global svg{display:block;width:100%;max-height:340px;object-fit:contain}
+.pr-global button,.pr-global span{margin-inline:12px;text-align:center}
+.pr-global span{color:#cbbf9a;font-size:.87rem}
+.pr-tactic{margin:12px 0;padding:10px;min-width:0;border:1px solid #637465;border-radius:10px;display:flex;flex-wrap:wrap;gap:6px}
+.pr-tactic button{flex:1 1 auto;font-size:.88rem;min-height:38px}
+.pr-tactic button[aria-pressed="true"]{background:#3d6551;color:#fff7df}
