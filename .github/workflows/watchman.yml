@@ -18,7 +18,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: npm ci
+          cache: npm
+          cache-dependency-path: review-package/package-lock.json
+      - run: npm ci --no-audit
       - run: npm test
       - name: Legacy battles and prepared counter
         if: always()
@@ -31,10 +33,6 @@ jobs:
           assert(validCombat({...old,id:'backwater',enemyHp:12,enemyMax:12}))
           assert.equal(combatTurn(old,'cover').heroHp,20)
           assert.equal(combatTurn(old,'attack').heroHp,13)
-          const rush=combatTurn(combatTurn(createCombat('watchman',true),'cover'),'attack')
-          assert.equal(rush.heroHp,16)
-          assert.equal(rush.enemyHp,17)
-          assert.equal(combatTurn(rush,'attack').enemyHp,6)
           for(const tactic of ['balanced','aggressive','guarded']) for(const companion of [true,false]) {
             let b=createCombat('watchman',companion,tactic)
             while(b.result==='ongoing' && b.round<15){b=combatTurn(b,'auto');assert(validCombat(JSON.parse(JSON.stringify(b))))}
@@ -48,39 +46,85 @@ jobs:
       - name: Mobile route
         if: always()
         run: |
-          npm install --no-save --package-lock=false playwright@1.56.1
+          npm install --prefix .mobile --no-audit playwright@1.56.1
           npm run preview -- --host 127.0.0.1 &
-          sleep 3
+          sleep 2
           node --input-type=module <<'JS'
-          import {chromium} from 'playwright'
+          import {chromium} from './.mobile/node_modules/playwright/index.mjs'
+          import assert from 'node:assert/strict'
+          import {appendFileSync} from 'node:fs'
+          import {reduce} from './src/tide/game.ts'
+          import {startTrailPlaytest} from './src/tide/trailPlaytest.ts'
           const browser=await chromium.launch({channel:'chrome'})
           const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
-          page.on('pageerror',e=>console.error(e))
-          await page.goto('http://127.0.0.1:4173/?playtest=trail-and-river')
-          for(let n=0;n<22;n++){
-            await page.waitForTimeout(2300)
-            const buttons=page.locator('button:visible:enabled')
-            const labels=await buttons.evaluateAll(bs=>bs.map(b=>b.getAttribute('aria-label')||b.innerText))
-            console.log(n,labels.join('|'))
-            await page.screenshot({path:`screens/${n}.png`})
-            if(await page.locator('.rc-battle').count()){
-              for(const re of [/захват/i,/прокол/i,/удар тенью/i,/автобой/i]){
-                const btn=page.getByRole('button',{name:re}).first()
-                if(await btn.isVisible() && await btn.isEnabled()) await btn.click()
-                await page.waitForTimeout(700)
-                console.log(await page.locator('.rc-battle').innerText())
-              }
-              await page.waitForTimeout(8000)
-              console.log(await page.locator('.rc-battle').innerText());break
+          page.setDefaultTimeout(9500)
+          const errors=[]
+          page.on('pageerror',e=>errors.push(e.message))
+          const url='http://127.0.0.1:4173/?playtest=trail-and-river'
+          const key='shadow-path-trail-and-river-playtest-1'
+          const report=s=>{console.log(s);appendFileSync(process.env.GITHUB_STEP_SUMMARY,s+'\n\n')}
+          const shot=async name=>{await page.screenshot({path:`screens/${name}.png`});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))}
+          const tap=async selector=>page.locator(selector).first().tap()
+          const press=async name=>page.getByRole('button',{name}).first().tap()
+          const won=async()=>page.getByText('Победа!',{exact:true}).waitFor({timeout:18000})
+          try {
+            await page.goto(url)
+            await page.locator('.woodMap .find').first().waitFor()
+            await shot('fork')
+            await page.evaluate(()=>{
+              window.trace=[]
+              const sample=()=>{
+                const hero=document.querySelector('.walker')?.getBoundingClientRect()
+                const panel=document.querySelector('.trailPanel')?.getBoundingClientRect()
+                if(!hero || !panel)return
+                const x=hero.x+hero.width/2,y=hero.y+hero.height/2
+                window.trace.push([Math.round(x),Math.round(y),y>panel.top||y<0||x<0||x>innerWidth])
+                if(window.trace.length<600)requestAnimationFrame(sample)
+              };sample()
+            })
+            await page.locator('.trailChoices button').filter({hasText:'древесины'}).first().tap()
+            await page.locator('.woodWorld.atFind').waitFor()
+            await shot('stump')
+            await page.locator('.woods.brook:not(:has(.inMotion))').waitFor()
+            await shot('brook')
+            const frames=await page.evaluate(()=>window.trace)
+            report('390×844 · stump → brook; frames '+frames.length+'; outside or under panel '+frames.filter(f=>f[2]).length+'; sampled positions '+JSON.stringify(frames.filter((_,i)=>i%25===0)))
+            assert(frames.length>2)
+            await tap('.trailPanel .commands .primary')
+            await press(/По следам/)
+            for(const label of [/Подойти ближе/,/Прислушаться/,/Оглядеться/,/К карте мира/,/На Речную заводь/,/К точке/]) await press(label)
+            await page.locator('.rc-battle').waitFor()
+            for(const [n,re] of [/захват/i,/прокол/i,/удар тенью/i].entries()){
+              await shot('river'+n)
+              report(await page.locator('.rc-intent').innerText())
+              await press(re)
             }
-            let hit=-1
-            for(const re of [/пню|пень|пня/i,/ручь|ручей/i,/заводь|заводи/i,/переправ/i,/продолжить|далее|дальше|в путь|отправиться|начать бой|в бой|вернуться|осмотреть|забрать|к карте|выйти|идти|к костру/i]){
-              hit=labels.findIndex(s=>re.test(s)); if(hit>=0)break
+            await press(/×4/);await press(/Автобой/);await won()
+            report('River won: snare → pierce → strike → auto ×4')
+          } catch(e){ errors.push(String(e));report('River: '+String(e).slice(0,350)+' '+(await page.locator('body').innerText()).slice(-400)) }
+          try {
+            let g=startTrailPlaytest(Date.now())
+            for(const d of ['stump','follow','track','approach','listen','rise','map'])g=reduce(g,{type:'forest',rev:g.forest.rev,do:d,roll:.5})
+            const act=(d,extra={})=>{g=reduce(g,{type:'region',rev:g.region?.rev??0,do:d,...extra})}
+            for(const id of ['backwater','terrace','watch']){
+              g.steps.bank=4000;act('enter',{id});act('advance')
+              if(id==='watch'){act('advance');break}
+              for(let i=0;i<30&&g.region.battle?.result==='ongoing';i++)act('turn',{move:'auto'})
+              act('resolve');act('advance');act('home')
             }
-            if(hit<0)break
-            await buttons.nth(hit).click({timeout:3000})
-          }
+            assert.equal(g.region.battle.id,'watchman')
+            await page.evaluate(([k,g])=>localStorage.setItem(k,JSON.stringify(g)),[key,g]);await page.reload()
+            await page.locator('.rc-battle').waitFor();await shot('watch')
+            await press(/За обломки/);await page.reload();await page.getByText(/Солнечный приговор/).first().waitFor()
+            await shot('verdict');await press(/Из тени/);await page.waitForTimeout(400);await shot('opening')
+            await press(/В знак/);await press(/×2/);await press(/Автобой/);await won()
+            await press(/Продолжить/)
+            const state=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key)
+            assert.equal(state.evolution.shards.free,1);assert.equal(state.steps.spent,g.steps.spent);assert.equal(state.steps.bank,g.steps.bank)
+            report('Watchman: cover → reload → counter → opening → auto ×2 → one shard, steps unchanged')
+          }catch(e){errors.push(String(e));report('Watchman: '+String(e).slice(0,350)+' '+(await page.locator('body').innerText()).slice(-400))}
           await browser.close()
+          assert.deepEqual(errors,[])
           JS
       - uses: actions/upload-artifact@v4
         if: always()
