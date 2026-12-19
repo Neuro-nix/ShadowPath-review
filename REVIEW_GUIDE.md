@@ -1,6 +1,6 @@
 # Shadow Path — как изучать репозиторий
 
-Обновлено по пакету документации от 16 декабря 2026 года.
+Рабочая ветка `codex/forest-waypoints` объединяет игру, карту Studio r21 и отдельную лабораторию боя.
 
 Начните с [SHADOW_PATH_CONTEXT.md](SHADOW_PATH_CONTEXT.md), затем прочитайте review-package/docs/PROJECT_HANDOFF.md, актуальный GAME_DESIGN.md и ROADMAP.md. Для нового чата есть [AI_START.md](AI_START.md).
 
@@ -8,7 +8,7 @@
 
 1. Исходный R1 сохранён для справки. Его первоначальный коммит 20aeb975f17940e5884e769190ae8a1a93e34a75. Главные файлы src/App.tsx, src/components/PrologueShell.tsx и старый набор tests/game.test.ts внутри review-package/.
 2. В браузерной 0.5 доступны пролог, Лесная окраина, первая встреча с людьми, возрождение, повторные походы и лежанка в убежище. Следующий шаг — проверка в Safari на iPhone.
-3. Последующие решения по 16 декабря находятся в review-package/docs/GAME_DESIGN.md. Демо ещё не соответствует им полностью. В handoff перечислены отличия.
+3. Решения на 19 декабря находятся в [геймдизайне](review-package/docs/GAME_DESIGN.md) и [обсуждении боя](review-package/docs/COMBAT.md). Демо ещё не соответствует им полностью. В handoff перечислены отличия.
 
 ## Обсуждение и проверка
 
