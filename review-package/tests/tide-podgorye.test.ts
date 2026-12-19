@@ -72,7 +72,7 @@ test('Region resumes with shared step credit from an older save', () => {
   assert.equal(g.region?.battle?.id,'backwater')
   assert.equal(g.steps.bank,0)
 })
-test('Prepared tactic reaches battle and loss preserves clues without granting the shard', () => {
+function atWatch() {
   let g=unlocked()
   g=act(g,{do:'tactic',tactic:'guarded'})
   assert.equal(g.region?.tactic,'guarded')
@@ -84,11 +84,41 @@ test('Prepared tactic reaches battle and loss preserves clues without granting t
   }
   g=act(bank(g,4000),{do:'enter',id:'watch'})
   g=act(act(g,{do:'advance'}),{do:'advance'})
+  assert.equal(g.region?.battle?.id,'watchman')
+  return g
+}
+test('Prepared tactic reaches battle and loss preserves clues without granting the shard', () => {
+  let g=atWatch()
+  const steps={...g.steps}
+  // No preparation, take every flash, waste each opening behind the rubble.
   for(let i=0;i<16&&g.region?.battle?.result==='ongoing';i++)
-    g=act(g,{do:'turn',move:i%3===1?'attack':'cover'})
+    g=act(g,{do:'turn',move:i%3===2?'cover':'attack'})
   assert.equal(g.region?.battle?.result,'loss')
   g=act(g,{do:'resolve'})
+  assert.deepEqual(g.steps,steps)
   assert.equal(g.region?.trip,undefined)
   assert.ok(g.region?.trail&&g.region?.overlook)
   assert.equal(g.evolution.shards.found,0)
+})
+test('Prepared counter survives reload, saves steps and wins before manual evolution', () => {
+  let g=atWatch()
+  const steps={...g.steps}
+  const ready=JSON.parse(JSON.stringify(act(g,{do:'turn',move:'cover'})))
+  assert.ok(validRegion(ready.region))
+  const safe=act(ready,{do:'turn',move:'cover'})
+  assert.equal(safe.region?.battle?.heroHp,20)
+  g=act(ready,{do:'turn',move:'attack'})
+  assert.equal(g.region?.battle?.heroHp,16)
+  assert.equal(g.region?.battle?.enemyHp,17)
+  assert.equal(act(g,{do:'turn',move:'attack'}).region?.battle?.enemyHp,6)
+  // The old loss sequence is now a valid offensive strategy.
+  for(let i=2;i<16&&g.region?.battle?.result==='ongoing';i++)
+    g=act(g,{do:'turn',move:i%3===1?'attack':'cover'})
+  assert.equal(g.region?.battle?.result,'win')
+  assert.equal(g.evolution.shards.free,0)
+  g=act(g,{do:'resolve'})
+  assert.deepEqual(g.steps,steps)
+  assert.equal(g.evolution.shards.free,1)
+  assert.equal(act(g,{do:'resolve'}),g)
+  assert.equal(act(g,{do:'evolve'}).evolution.shards.free,0)
 })
